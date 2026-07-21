@@ -457,6 +457,9 @@ static Vector<LocaleKey> available_keyword_values(Utf16View locale, Utf16View ke
         result.prepend(Empty {});
     }
 
+    if (result.is_empty())
+        result.append(Empty {});
+
     return result;
 }
 

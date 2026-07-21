@@ -16,7 +16,7 @@ namespace Web::WebDriver {
 // https://w3c.github.io/webdriver/#dfn-timeouts-configuration
 struct TimeoutsConfiguration {
     Optional<u64> script_timeout { 30'000 };
-    Optional<u64> page_load_timeout { 300'000 };
+    Optional<u64> page_load_timeout { 900'000 }; // Boosted for headless/WSL scenarios
     Optional<u64> implicit_wait_timeout { 0 };
 };
 

@@ -283,7 +283,11 @@ Vector<Utf16String> available_number_systems(Utf16View locale)
 
     Vector<Utf16String> number_systems;
 
-    auto const* preferred_number_system = locale_data->numbering_system().getName();
+    auto* numbering_system = locale_data->numbering_system();
+    if (!numbering_system)
+        return available_number_systems();
+
+    auto const* preferred_number_system = numbering_system->getName();
     number_systems.append(Utf16String::from_ascii_without_validation(StringView { preferred_number_system, strlen(preferred_number_system) }.bytes()));
 
     for (auto const& number_system : available_number_systems()) {

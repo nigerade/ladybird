@@ -686,6 +686,111 @@ private:
     Variant<Empty, String, icu::UnicodeString> m_segmented_text;
 };
 
+class FallbackSegmenter : public Segmenter {
+public:
+    FallbackSegmenter(SegmenterGranularity granularity) : Segmenter(granularity) {}
+    virtual ~FallbackSegmenter() override = default;
+
+    virtual NonnullOwnPtr<Segmenter> clone() const override { return make<FallbackSegmenter>(m_segmenter_granularity); }
+
+    virtual void set_segmented_text(String text) override
+    {
+        auto view = text.bytes_as_string_view();
+        compute_boundaries([&](size_t i) { return is_ascii_space(view[i]); }, view.length());
+        m_current = 0;
+    }
+
+    virtual void set_segmented_text(Utf16View const& text) override
+    {
+        compute_boundaries([&](size_t i) {
+            auto code_unit = text.code_unit_at(i);
+            return code_unit <= 0xFF && is_ascii_space(code_unit);
+        }, text.length_in_code_units());
+        m_current = 0;
+    }
+
+    virtual size_t current_boundary() override { return m_current; }
+
+    virtual Optional<size_t> previous_boundary(size_t index, Inclusive inclusive) override
+    {
+        if (inclusive == Inclusive::Yes && index <= text_size() && is_boundary(index)) return index;
+        if (index == 0) return {};
+        size_t i = min(index, text_size() + 1);
+        while (i > 0) {
+            --i;
+            if (is_boundary(i)) return i;
+        }
+        return {};
+    }
+
+    virtual Optional<size_t> next_boundary(size_t index, Inclusive inclusive) override
+    {
+        if (inclusive == Inclusive::Yes && index <= text_size() && is_boundary(index)) return index;
+        if (index >= text_size()) return {};
+        for (size_t i = index + 1; i <= text_size(); ++i) {
+            if (is_boundary(i)) return i;
+        }
+        return {};
+    }
+
+    virtual void for_each_boundary(String text, SegmentationCallback callback) override
+    {
+        if (text.is_empty()) return;
+        set_segmented_text(move(text));
+        iterate(callback);
+    }
+
+    virtual void for_each_boundary(Utf16View const& text, SegmentationCallback callback) override
+    {
+        if (text.is_empty()) return;
+        set_segmented_text(text);
+        iterate(callback);
+    }
+
+    virtual bool is_current_boundary_word_like() const override { return false; }
+
+private:
+    template<typename F>
+    void compute_boundaries(F const& is_space, size_t length)
+    {
+        m_is_boundary.clear_with_capacity();
+        m_is_boundary.resize(length + 1);
+        m_is_boundary[0] = true;
+        if (length == 0) return;
+        m_is_boundary[length] = true;
+
+        if (m_segmenter_granularity == SegmenterGranularity::Grapheme) {
+            for (size_t i = 1; i < length; ++i)
+                m_is_boundary[i] = true;
+            return;
+        }
+
+        for (size_t i = 1; i < length; ++i) {
+            bool current_is_space = is_space(i);
+            bool previous_is_space = is_space(i - 1);
+            if (current_is_space != previous_is_space || current_is_space)
+                m_is_boundary[i] = true;
+            else
+                m_is_boundary[i] = false;
+        }
+    }
+
+    size_t text_size() const { return m_is_boundary.size() - 1; }
+    bool is_boundary(size_t index) const { return m_is_boundary[index]; }
+
+    void iterate(SegmentationCallback& callback)
+    {
+        for (size_t i = 0; i <= text_size(); ++i) {
+            if (!m_is_boundary[i]) continue;
+            m_current = i;
+            if (callback(i) == IterationDecision::Break) return;
+        }
+    }
+
+    Vector<bool> m_is_boundary;
+    size_t m_current { 0 };
+};
+
 NonnullOwnPtr<Segmenter> Segmenter::create(SegmenterGranularity segmenter_granularity)
 {
     return Segmenter::create(default_locale(), segmenter_granularity);
@@ -712,7 +817,10 @@ NonnullOwnPtr<Segmenter> Segmenter::create(Utf16View locale, SegmenterGranularit
         VERIFY_NOT_REACHED();
     }());
 
-    verify_icu_success(status);
+    if (icu_failure(status)) {
+        dbgln("\033[31;1mICU error fallback to FallbackSegmenter\033[0m: {}", u_errorName(status));
+        return make<FallbackSegmenter>(segmenter_granularity);
+    }
 
     return make<SegmenterImpl>(segmenter.release_nonnull(), segmenter_granularity);
 }

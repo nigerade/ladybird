@@ -2031,7 +2031,7 @@ void ViewImplementation::dump_session_history(StringView reason, SessionHistoryD
         history_log_steps(web_content_known_used_steps, web_content_current_step_index));
 }
 
-void ViewImplementation::handle_web_content_process_crash(LoadErrorPage load_error_page)
+void ViewImplementation::handle_web_content_process_crash(Optional<int> exit_status, LoadErrorPage load_error_page)
 {
     set_loading_state(false);
     m_is_waiting_for_navigation_start = false;
@@ -2075,10 +2075,21 @@ void ViewImplementation::handle_web_content_process_crash(LoadErrorPage load_err
 
     if (load_error_page == LoadErrorPage::Yes) {
         auto escaped_url = escape_html_entities(m_url.serialize());
+        String reason = "Unknown reason"_string;
+        if (exit_status.has_value()) {
+            reason = MUST(String::formatted("Exit status: {}", *exit_status));
+#if !defined(AK_OS_WINDOWS)
+            if (WIFSIGNALED(*exit_status)) {
+                reason = MUST(String::formatted("Terminated by signal: {} ({})", WTERMSIG(*exit_status), strsignal(WTERMSIG(*exit_status))));
+            }
+#endif
+        }
 
         StringBuilder builder;
         builder.appendff(ERROR_HTML_HEADER, NO_FALLBACK_FAVICON_LINK, CRASH_ERROR_SVG, "Ladybird flew off-course!"sv);
-        builder.appendff("<p>The web page <a href=\"{}\">{}</a> has crashed.<br><br>You can reload the page to try again.</p>", escaped_url, escaped_url);
+        builder.appendff("<p>The web page <a href=\"{}\">{}</a> has crashed.</p>", escaped_url, escaped_url);
+        builder.appendff("<details><summary>Crash Details</summary>{}</details>", reason);
+        builder.appendff("<button onclick=\"location.reload()\">Reload Tab</button>");
         builder.append(ERROR_HTML_FOOTER);
         load_crash_page_html(builder.string_view(), m_url);
     } else {

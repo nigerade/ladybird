@@ -93,7 +93,7 @@ public:
 
     bool has_views() const { return !m_views.is_empty(); }
 
-    void notify_all_views_of_crash();
+    void notify_all_views_of_crash(Optional<int> exit_status = {});
     ErrorOr<void> reconnect_to_compositor_process(Badge<Application>);
     ErrorOr<void> recreate_compositor_contexts(Badge<Application>);
     void replay_compositor_view_state_after_reconnect(Badge<Application>);

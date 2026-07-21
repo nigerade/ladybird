@@ -48,12 +48,14 @@ Optional<Utf16String> language_display_name(StringView locale, StringView langua
     if (!language_data.has_value())
         return {};
 
-    auto& display_names = display == LanguageDisplay::Standard
+    auto* display_names = display == LanguageDisplay::Standard
         ? locale_data->standard_display_names()
         : locale_data->dialect_display_names();
+    if (!display_names)
+        return {};
 
     icu::UnicodeString result;
-    display_names.localeDisplayName(language_data->locale().getName(), result);
+    display_names->localeDisplayName(language_data->locale().getName(), result);
 
     return icu_string_to_utf16_string(result);
 }
@@ -70,8 +72,12 @@ Optional<Utf16String> region_display_name(StringView locale, StringView region)
     if (icu_failure(status))
         return {};
 
+    auto* display_names = locale_data->standard_display_names();
+    if (!display_names)
+        return {};
+
     icu::UnicodeString result;
-    locale_data->standard_display_names().regionDisplayName(icu_region.getCountry(), result);
+    display_names->regionDisplayName(icu_region.getCountry(), result);
 
     return icu_string_to_utf16_string(result);
 }
@@ -88,8 +94,12 @@ Optional<Utf16String> script_display_name(StringView locale, StringView script)
     if (icu_failure(status))
         return {};
 
+    auto* display_names = locale_data->standard_display_names();
+    if (!display_names)
+        return {};
+
     icu::UnicodeString result;
-    locale_data->standard_display_names().scriptDisplayName(icu_script.getScript(), result);
+    display_names->scriptDisplayName(icu_script.getScript(), result);
 
     return icu_string_to_utf16_string(result);
 }
@@ -107,8 +117,12 @@ Optional<Utf16String> calendar_display_name(StringView locale, StringView calend
     if (calendar == "ethioaa"sv)
         calendar = "ethiopic-amete-alem"sv;
 
+    auto* display_names = locale_data->standard_display_names();
+    if (!display_names)
+        return {};
+
     icu::UnicodeString result;
-    locale_data->standard_display_names().keyValueDisplayName("calendar", ByteString(calendar).characters(), result);
+    display_names->keyValueDisplayName("calendar", ByteString(calendar).characters(), result);
 
     return icu_string_to_utf16_string(result);
 }
@@ -165,8 +179,12 @@ Optional<Utf16String> date_time_field_display_name(StringView locale, StringView
     auto icu_field = icu_date_time_field(field);
     auto icu_style = icu_date_time_style(style);
 
+    auto* pattern_generator = locale_data->date_time_pattern_generator();
+    if (!pattern_generator)
+        return {};
+
     icu::UnicodeString result;
-    result = locale_data->date_time_pattern_generator().getFieldDisplayName(icu_field, icu_style);
+    result = pattern_generator->getFieldDisplayName(icu_field, icu_style);
 
     return icu_string_to_utf16_string(result);
 }
@@ -180,7 +198,11 @@ Optional<Utf16String> time_zone_display_name(StringView locale, StringView time_
     icu::UnicodeString time_zone_name;
     auto type = in_dst == TimeZoneOffset::InDST::Yes ? UTZNM_LONG_DAYLIGHT : UTZNM_LONG_STANDARD;
 
-    locale_data->time_zone_names().getDisplayName(icu_string(time_zone_identifier), type, time, time_zone_name);
+    auto* time_zone_names = locale_data->time_zone_names();
+    if (!time_zone_names)
+        return {};
+
+    time_zone_names->getDisplayName(icu_string(time_zone_identifier), type, time, time_zone_name);
     if (static_cast<bool>(time_zone_name.isBogus()))
         return {};
 

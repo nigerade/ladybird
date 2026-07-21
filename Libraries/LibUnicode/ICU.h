@@ -42,14 +42,14 @@ public:
 
     ALWAYS_INLINE icu::Locale& locale() { return m_locale; }
 
-    icu::LocaleDisplayNames& standard_display_names();
-    icu::LocaleDisplayNames& dialect_display_names();
+    icu::LocaleDisplayNames* standard_display_names();
+    icu::LocaleDisplayNames* dialect_display_names();
 
-    icu::NumberingSystem& numbering_system();
+    icu::NumberingSystem* numbering_system();
 
-    icu::DateTimePatternGenerator& date_time_pattern_generator();
+    icu::DateTimePatternGenerator* date_time_pattern_generator();
 
-    icu::TimeZoneNames& time_zone_names();
+    icu::TimeZoneNames* time_zone_names();
 
     Optional<DigitalFormat> const& digital_format() { return m_digital_format; }
     void set_digital_format(DigitalFormat digital_format) { m_digital_format = move(digital_format); }

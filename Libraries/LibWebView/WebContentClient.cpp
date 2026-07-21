@@ -383,7 +383,7 @@ void WebContentClient::notify_compositor_process_reconnected(Badge<Application>)
     async_compositor_process_reconnected();
 }
 
-void WebContentClient::notify_all_views_of_crash()
+void WebContentClient::notify_all_views_of_crash(Optional<int> exit_status)
 {
     destroy_all_compositor_contexts();
     SiteIsolationManager::the().remove_all_pages_for_client(*this);
@@ -397,11 +397,11 @@ void WebContentClient::notify_all_views_of_crash()
         view_ids.unchecked_append(view->view_id());
 
     for (auto view_id : view_ids) {
-        Core::deferred_invoke([view_id] {
+        Core::deferred_invoke([view_id, exit_status] {
             auto view = ViewImplementation::find_view_by_id(view_id);
             if (!view.has_value())
                 return;
-            view->handle_web_content_process_crash();
+            view->handle_web_content_process_crash(exit_status);
             if (view->on_web_content_crashed)
                 view->on_web_content_crashed();
         });

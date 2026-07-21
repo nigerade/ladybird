@@ -475,7 +475,7 @@ protected:
         No,
         Yes,
     };
-    void handle_web_content_process_crash(LoadErrorPage = LoadErrorPage::Yes);
+    void handle_web_content_process_crash(Optional<int> exit_status = {}, LoadErrorPage = LoadErrorPage::Yes);
 
     virtual void default_zoom_level_factor_changed() override;
     virtual void zoom_per_host_changed(StringView host) override;
