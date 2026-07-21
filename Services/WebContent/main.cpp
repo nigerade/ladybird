@@ -58,8 +58,13 @@
 
 #if !defined(AK_OS_WINDOWS)
 #    include <signal.h>
+static int s_crash_pipe_fd = -1;
+
 static void crash_signal_handler(int signo)
 {
+    if (s_crash_pipe_fd >= 0) {
+        dup2(s_crash_pipe_fd, STDERR_FILENO);
+    }
     char const* name;
     switch (signo) {
     case SIGSEGV:
@@ -156,6 +161,7 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     Core::ArgsParser args_parser;
     args_parser.add_option(config_path, "Ladybird configuration path", "config-path", 0, "config_path");
     args_parser.add_option(cache_path, "Path to the profile cache", "cache-path", 0, "path");
+    args_parser.add_option(s_crash_pipe_fd, "File descriptor to write crash dump to", "crash-fd", 0, "fd");
     args_parser.add_option(enable_test_mode, "Enable test mode", "test-mode");
     args_parser.add_option(expose_experimental_interfaces, "Expose experimental IDL interfaces", "expose-experimental-interfaces");
     args_parser.add_option(expose_internals_object, "Expose internals object", "expose-internals-object");

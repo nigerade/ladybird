@@ -58,6 +58,9 @@ class WEBVIEW_API WebContentClient final
     C_OBJECT_ABSTRACT(WebContentClient);
 
 public:
+    void set_crash_pipe_read_fd(int fd) { m_crash_pipe_read_fd = fd; }
+    Optional<int> crash_pipe_read_fd() const { return m_crash_pipe_read_fd; }
+
     using InitTransport = Messages::WebContentServer::InitTransport;
 
     template<CallableAs<IterationDecision, WebContentClient&> Callback>
@@ -280,6 +283,7 @@ private:
     void fail_renderer_owned_downloads();
 
     IsPrivate m_is_private { IsPrivate::No };
+    Optional<int> m_crash_pipe_read_fd;
 
     HashMap<u64, NonnullRawPtr<ViewImplementation>> m_views;
     HashMap<u64, WeakPtr<CanonicalNavigable>> m_embedded_pages;

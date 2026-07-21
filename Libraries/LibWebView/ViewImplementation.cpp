@@ -12,6 +12,8 @@
 #include <AK/String.h>
 #include <AK/Time.h>
 #include <LibCore/EventLoop.h>
+#include <LibCore/File.h>
+#include <LibCore/MappedFile.h>
 #include <LibCore/StandardPaths.h>
 #include <LibCore/Timer.h>
 #include <LibGfx/ImageFormats/PNGWriter.h>
@@ -2226,6 +2228,12 @@ void ViewImplementation::handle_web_content_process_crash(Optional<int> exit_sta
     if (headless_mode)
         load_error_page = LoadErrorPage::No;
 
+    Optional<int> crash_pipe_read_fd;
+    if (m_client_state.client) {
+        crash_pipe_read_fd = m_client_state.client->crash_pipe_read_fd();
+        m_client_state.client->set_crash_pipe_read_fd(-1); // Prevent anyone else from taking it
+    }
+
     initialize_client();
     VERIFY(m_client_state.client);
 
@@ -2246,6 +2254,19 @@ void ViewImplementation::handle_web_content_process_crash(Optional<int> exit_sta
                 reason = MUST(String::formatted("Terminated by signal: {} ({})", WTERMSIG(*exit_status), strsignal(WTERMSIG(*exit_status))));
             }
 #endif
+        }
+
+        if (crash_pipe_read_fd.has_value() && crash_pipe_read_fd.value() >= 0) {
+            auto file_or_error = Core::File::adopt_fd(crash_pipe_read_fd.value(), Core::File::OpenMode::Read);
+            if (!file_or_error.is_error()) {
+                auto content_or_error = file_or_error.value()->read_until_eof();
+                if (!content_or_error.is_error()) {
+                    auto backtrace_string = StringView(content_or_error.value());
+                    if (!backtrace_string.is_empty()) {
+                        reason = MUST(String::formatted("{}<br><pre><code>{}</code></pre>", reason, escape_html_entities(backtrace_string)));
+                    }
+                }
+            }
         }
 
         StringBuilder builder;
