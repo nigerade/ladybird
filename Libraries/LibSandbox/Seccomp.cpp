@@ -182,9 +182,9 @@ static constexpr unsigned read_only_open_flags = O_CLOEXEC;
 #define IF_DEFINED_tgkill(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_unlink(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_unlinkat(if_defined, if_not_defined) if_defined
+#define IF_DEFINED_utimensat(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_umask(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_uname(if_defined, if_not_defined) if_defined
-#define IF_DEFINED_utimensat(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_wait4(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_waitid(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_write(if_defined, if_not_defined) if_defined
@@ -464,6 +464,10 @@ static constexpr unsigned read_only_open_flags = O_CLOEXEC;
 #ifndef __NR_unlinkat
 #    undef IF_DEFINED_unlinkat
 #    define IF_DEFINED_unlinkat(if_defined, if_not_defined) if_not_defined
+#endif
+#ifndef __NR_utimensat
+#    undef IF_DEFINED_utimensat
+#    define IF_DEFINED_utimensat(if_defined, if_not_defined) if_not_defined
 #endif
 #ifndef __NR_sysinfo
 #    undef IF_DEFINED_sysinfo

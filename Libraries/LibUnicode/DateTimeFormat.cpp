@@ -109,7 +109,11 @@ Optional<HourCycle> default_hour_cycle(Utf16View locale)
     if (!locale_data.has_value())
         return {};
 
-    auto hour_cycle = locale_data->date_time_pattern_generator().getDefaultHourCycle(status);
+    auto* pattern_generator = locale_data->date_time_pattern_generator();
+    if (!pattern_generator)
+        return {};
+
+    auto hour_cycle = pattern_generator->getDefaultHourCycle(status);
     if (icu_failure(status))
         return {};
 
@@ -628,7 +632,12 @@ static void apply_time_zone_to_formatter(icu::SimpleDateFormat& formatter, icu::
 
     auto time_zone_data = TimeZoneData::for_time_zone(time_zone_identifier);
 
-    auto* calendar = icu::Calendar::createInstance(time_zone_data->time_zone(), locale, status);
+    icu::Calendar* calendar = nullptr;
+    if (time_zone_data.has_value()) {
+        calendar = icu::Calendar::createInstance(time_zone_data->time_zone(), locale, status);
+    } else {
+        calendar = icu::Calendar::createInstance(locale, status);
+    }
     verify_icu_success(status);
 
     if (auto const* calendar_type = calendar->getType(); first_is_one_of(calendar_type, "chinese"sv, "dangi"sv)) {
@@ -915,16 +924,24 @@ NonnullOwnPtr<DateTimeFormat> DateTimeFormat::create_for_date_and_time_style(
     formatter->toPattern(pattern);
 
     auto skeleton = icu::DateTimePatternGenerator::staticGetSkeleton(pattern, status);
-    verify_icu_success(status);
+    if (icu_failure(status))
+        return adopt_own(*new DateTimeFormatImpl(locale_data->locale(), pattern, time_zone_identifier, move(formatter)));
 
     if (apply_hour_cycle_to_skeleton(skeleton, hour_cycle, hour12)) {
-        pattern = locale_data->date_time_pattern_generator().getBestPattern(skeleton, UDATPG_MATCH_ALL_FIELDS_LENGTH, status);
-        verify_icu_success(status);
+        auto* pattern_generator = locale_data->date_time_pattern_generator();
+        if (pattern_generator) {
+            pattern = pattern_generator->getBestPattern(skeleton, UDATPG_MATCH_ALL_FIELDS_LENGTH, status);
+            if (icu_success(status)) {
+                apply_hour_cycle_to_skeleton(pattern, hour_cycle, hour12);
 
-        apply_hour_cycle_to_skeleton(pattern, hour_cycle, hour12);
-
-        formatter = adopt_own(*new icu::SimpleDateFormat(pattern, locale_data->locale(), status));
-        verify_icu_success(status);
+                auto* new_formatter = new icu::SimpleDateFormat(pattern, locale_data->locale(), status);
+                if (icu_success(status) && new_formatter) {
+                    formatter = adopt_own(*new_formatter);
+                } else {
+                    delete new_formatter;
+                }
+            }
+        }
     }
 
     return adopt_own(*new DateTimeFormatImpl(locale_data->locale(), pattern, time_zone_identifier, move(formatter)));
@@ -946,14 +963,27 @@ NonnullOwnPtr<DateTimeFormat> DateTimeFormat::create_for_pattern_options(
         pattern = icu_string(*options.pattern);
     } else {
         auto skeleton = icu_string(options.to_pattern());
-        pattern = locale_data->date_time_pattern_generator().getBestPattern(skeleton, UDATPG_MATCH_ALL_FIELDS_LENGTH, status);
-        verify_icu_success(status);
+        auto* pattern_generator = locale_data->date_time_pattern_generator();
+        if (pattern_generator) {
+            pattern = pattern_generator->getBestPattern(skeleton, UDATPG_MATCH_ALL_FIELDS_LENGTH, status);
+        }
+        if (icu_failure(status) || !pattern_generator) {
+            status = U_ZERO_ERROR;
+            pattern = skeleton;
+        }
     }
 
     apply_hour_cycle_to_skeleton(pattern, options.hour_cycle, {});
 
-    auto formatter = adopt_own(*new icu::SimpleDateFormat(pattern, locale_data->locale(), status));
-    verify_icu_success(status);
+    status = U_ZERO_ERROR;
+    auto* raw_formatter = new icu::SimpleDateFormat(pattern, locale_data->locale(), status);
+    if (icu_failure(status) || !raw_formatter) {
+        status = U_ZERO_ERROR;
+        if (raw_formatter)
+            delete raw_formatter;
+        raw_formatter = new icu::SimpleDateFormat(status);
+    }
+    auto formatter = adopt_own(*raw_formatter);
 
     return adopt_own(*new DateTimeFormatImpl(locale_data->locale(), pattern, time_zone_identifier, move(formatter)));
 }

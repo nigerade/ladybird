@@ -310,6 +310,11 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
 
     args_parser.add_option(screenshot_delay, "Set the number of seconds to wait before taking a screenshot (only supported for headless screenshot mode)", "screenshot-delay", 0, "seconds");
     args_parser.add_option(screenshot_path, "Save screenshots to the given location (only supported for headless screenshot mode)", "screenshot-path", 0, "path");
+    
+    // Virtual Time / Timeout Scaling
+    double timeout_multiplier = 1.0;
+    args_parser.add_option(timeout_multiplier, "Multiplier for headless timeouts (e.g. 5.0 for heavy sites)", "timeout-multiplier", 0, "multiplier");
+
     args_parser.add_option(window_width, "Set viewport width in pixels (default: 800) (currently only supported for headless mode)", "window-width", 0, "pixels");
     args_parser.add_option(window_height, "Set viewport height in pixels (default: 600) (currently only supported for headless mode)", "window-height", 0, "pixels");
     args_parser.add_option(certificates, "Path to a certificate file", "certificate", 'C', "certificate");
@@ -567,6 +572,7 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
 
     if (screenshot_delay.has_value())
         m_browser_options.screenshot_delay = *screenshot_delay;
+    m_browser_options.timeout_multiplier = timeout_multiplier;
     if (screenshot_path.has_value())
         m_browser_options.screenshot_path = *screenshot_path;
     if (window_width.has_value())
@@ -1415,7 +1421,7 @@ ErrorOr<int> Application::execute()
 
             switch (*m_browser_options.headless_mode) {
             case HeadlessMode::Screenshot:
-                screenshot_timer = load_page_for_screenshot_and_exit(*m_event_loop, *view, m_browser_options.urls.first(), m_browser_options.screenshot_delay);
+                screenshot_timer = load_page_for_screenshot_and_exit(*m_event_loop, *view, m_browser_options.urls.first(), static_cast<u32>(m_browser_options.screenshot_delay * m_browser_options.timeout_multiplier));
                 break;
             case HeadlessMode::LayoutTree:
                 load_page_for_info_and_exit(*m_event_loop, *view, m_browser_options.urls.first(), WebView::PageInfoType::LayoutTree | WebView::PageInfoType::PaintTree);
@@ -1503,7 +1509,7 @@ void Application::process_did_exit(Process&& process, Optional<int> exit_status)
             if (exit_status.has_value() && WIFEXITED(*exit_status) && WEXITSTATUS(*exit_status) == 0 && !client->has_views())
                 break;
 #endif
-            client->notify_all_views_of_crash();
+            client->notify_all_views_of_crash(exit_status);
         }
         break;
     case ProcessType::WebWorker:

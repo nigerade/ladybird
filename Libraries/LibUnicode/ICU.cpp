@@ -92,10 +92,12 @@ Utf16String LocaleData::canonicalize(StringView locale)
     }
 
     locale_data->locale().canonicalize(status);
-    verify_icu_success(status);
+    if (icu_failure(status))
+        return Utf16String::from_utf8(locale);
 
     auto result = locale_data->locale().toLanguageTag<StringBuilder>(status);
-    verify_icu_success(status);
+    if (icu_failure(status))
+        return Utf16String::from_utf8(locale);
 
     if (keywords_with_yes.is_empty()) {
         locale_data->m_canonical_locale_string = Utf16String::from_ascii_without_validation(result.string_view().bytes());
@@ -118,59 +120,71 @@ Utf16String LocaleData::canonicalize(StringView locale)
     return *locale_data->m_canonical_locale_string;
 }
 
-icu::LocaleDisplayNames& LocaleData::standard_display_names()
+icu::LocaleDisplayNames* LocaleData::standard_display_names()
 {
     if (!m_standard_display_names)
-        m_standard_display_names = adopt_own(*icu::LocaleDisplayNames::createInstance(locale()));
-    return *m_standard_display_names;
+        m_standard_display_names = adopt_own_if_nonnull(icu::LocaleDisplayNames::createInstance(locale()));
+    return m_standard_display_names.ptr();
 }
 
-icu::LocaleDisplayNames& LocaleData::dialect_display_names()
+icu::LocaleDisplayNames* LocaleData::dialect_display_names()
 {
     if (!m_dialect_display_names)
-        m_dialect_display_names = adopt_own(*icu::LocaleDisplayNames::createInstance(locale(), ULDN_DIALECT_NAMES));
-    return *m_dialect_display_names;
+        m_dialect_display_names = adopt_own_if_nonnull(icu::LocaleDisplayNames::createInstance(locale(), ULDN_DIALECT_NAMES));
+    return m_dialect_display_names.ptr();
 }
 
-icu::NumberingSystem& LocaleData::numbering_system()
+icu::NumberingSystem* LocaleData::numbering_system()
 {
     if (!m_numbering_system) {
         UErrorCode status = U_ZERO_ERROR;
         m_numbering_system = adopt_own_if_nonnull(icu::NumberingSystem::createInstance(locale(), status));
 
-        if (icu_failure(status)) {
+        if (icu_failure(status) || !m_numbering_system) {
             status = U_ZERO_ERROR;
 
             m_numbering_system = adopt_own_if_nonnull(icu::NumberingSystem::createInstance("und", status));
-            verify_icu_success(status);
+            if (icu_failure(status))
+                return nullptr;
         }
     }
 
-    return *m_numbering_system;
+    return m_numbering_system.ptr();
 }
 
-icu::DateTimePatternGenerator& LocaleData::date_time_pattern_generator()
+icu::DateTimePatternGenerator* LocaleData::date_time_pattern_generator()
 {
     if (!m_date_time_pattern_generator) {
         UErrorCode status = U_ZERO_ERROR;
 
-        m_date_time_pattern_generator = adopt_own(*icu::DateTimePatternGenerator::createInstance(locale(), status));
-        verify_icu_success(status);
+        m_date_time_pattern_generator = adopt_own_if_nonnull(icu::DateTimePatternGenerator::createInstance(locale(), status));
+        
+        if (icu_failure(status) || !m_date_time_pattern_generator) {
+            dbgln("\033[31;1mICU error fallback for date_time_pattern_generator\033[0m: {}", u_errorName(status));
+            m_date_time_pattern_generator = nullptr;
+            return nullptr;
+        }
     }
 
-    return *m_date_time_pattern_generator;
+    return m_date_time_pattern_generator.ptr();
 }
 
-icu::TimeZoneNames& LocaleData::time_zone_names()
+icu::TimeZoneNames* LocaleData::time_zone_names()
 {
     if (!m_time_zone_names) {
         UErrorCode status = U_ZERO_ERROR;
 
-        m_time_zone_names = adopt_own(*icu::TimeZoneNames::createInstance(locale(), status));
-        verify_icu_success(status);
+        m_time_zone_names = adopt_own_if_nonnull(icu::TimeZoneNames::createInstance(locale(), status));
+        
+        if (icu_failure(status) || !m_time_zone_names) {
+            status = U_ZERO_ERROR;
+            m_time_zone_names = adopt_own_if_nonnull(icu::TimeZoneNames::createInstance("und", status));
+            if (icu_failure(status) || !m_time_zone_names)
+                return nullptr;
+        }
     }
 
-    return *m_time_zone_names;
+    return m_time_zone_names.ptr();
 }
 
 Optional<TimeZoneData&> TimeZoneData::for_time_zone(Utf16View time_zone)

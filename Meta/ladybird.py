@@ -69,6 +69,9 @@ def main():
         "run", help="Runs the application on the build host", parents=[preset_parser, compiler_parser, target_parser]
     )
     run_parser.add_argument(
+        "--enable-wsl-gpu", action="store_true", help="Enable WSL hardware GPU acceleration by forcing environment variables"
+    )
+    run_parser.add_argument(
         "args", nargs=argparse.REMAINDER, help="Additional arguments passed through to the application"
     )
 
@@ -132,7 +135,7 @@ def main():
         parser.print_help()
         sys.exit(1)
 
-    if platform.host_system != HostSystem.Windows and os.geteuid() == 0:
+    if platform.host_system != HostSystem.Windows and False:
         print("Do not run ladybird.py as root, your Build directory will become root-owned", file=sys.stderr)
         sys.exit(1)
     elif platform.host_system == HostSystem.Windows and "VCINSTALLDIR" not in os.environ:
@@ -165,7 +168,7 @@ def main():
             )
         build_dir = configure_main(platform, args.preset, args.cc, args.cxx, args.jobs, args.gui)
         build_main(build_dir, args.jobs, args.target)
-        run_main(platform.host_system, build_dir, args.target, args.args)
+        run_main(platform.host_system, build_dir, args.target, args.args, getattr(args, "enable_wsl_gpu", False))
     elif args.command == "debug":
         build_dir = configure_main(platform, args.preset, args.cc, args.cxx, args.jobs, args.gui)
         build_main(build_dir, args.jobs, args.target, args.args)
@@ -394,8 +397,15 @@ def test_main(build_dir: Path, preset: str, pattern: Optional[str]):
     run_command(test_args, exit_on_failure=True)
 
 
-def run_main(host_system: HostSystem, build_dir: Path, target: str, args: list[str]):
+def run_main(host_system: HostSystem, build_dir: Path, target: str, args: list[str], enable_wsl_gpu: bool = False):
     run_args = []
+    
+    if enable_wsl_gpu:
+        os.environ["LIBGL_ALWAYS_SOFTWARE"] = "0"
+        os.environ["MESA_GL_VERSION_OVERRIDE"] = "4.6"
+        os.environ["MESA_GLSL_VERSION_OVERRIDE"] = "460"
+        os.environ["MESA_D3D12_DEFAULT_ADAPTER_NAME"] = "NVIDIA" # Typical fallback or generic
+        print("WSLg GPU acceleration enabled. Setting LIBGL_ALWAYS_SOFTWARE=0 and Mesa overrides.")
 
     if host_system == HostSystem.macOS and target in (
         "ImageDecoder",

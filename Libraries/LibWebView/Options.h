@@ -81,6 +81,7 @@ struct BrowserOptions {
     Optional<HeadlessMode> headless_mode;
     Optional<ByteString> screenshot_path {};
     u32 screenshot_delay { 1 };
+    double timeout_multiplier { 1.0 };
     int window_width { 800 };
     int window_height { 600 };
     NewWindow new_window { NewWindow::No };

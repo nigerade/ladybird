@@ -10,6 +10,9 @@
 #include <AK/NeverDestroyed.h>
 #include <AK/Platform.h>
 #include <AK/StringView.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <stdio.h>
 
 #ifdef AK_OS_WINDOWS
 #    include <Windows.h>
@@ -53,6 +56,31 @@ void dump_backtrace(unsigned frames_to_skip, unsigned max_depth)
     static NeverDestroyed<cpptrace::formatter> formatter { cpptrace::formatter {}.snippets(print_snippets) };
     auto string = formatter->format(stacktrace, true);
     warnln("{}", StringView { string.c_str(), string.length() });
+
+#ifndef AK_OS_WINDOWS
+    // Native Telemetry: Write to ~/.ladybird/crash-reports
+    auto* home = getenv("HOME");
+    if (home) {
+        char report_dir[512];
+        snprintf(report_dir, sizeof(report_dir), "%s/.ladybird", home);
+        mkdir(report_dir, 0700);
+        snprintf(report_dir, sizeof(report_dir), "%s/.ladybird/crash-reports", home);
+        mkdir(report_dir, 0700);
+        
+        char report_path[1024];
+        time_t now = time(nullptr);
+        snprintf(report_path, sizeof(report_path), "%s/crash-%lld.log", report_dir, (long long)now);
+        FILE* f = fopen(report_path, "w");
+        if (f) {
+            fprintf(f, "Ladybird Crash Report (Native Telemetry)\n");
+            fprintf(f, "Timestamp: %lld\n", (long long)now);
+            auto unformatted = formatter->format(stacktrace, false);
+            fprintf(f, "Backtrace:\n%s\n", unformatted.c_str());
+            fclose(f);
+            warnln("Crash report saved to {}", StringView { report_path, strlen(report_path) });
+        }
+    }
+#endif
 }
 #elif defined(AK_HAS_BACKTRACE_HEADER)
 void dump_backtrace(unsigned frames_to_skip, [[maybe_unused]] unsigned max_depth)
@@ -98,6 +126,32 @@ void dump_backtrace(unsigned frames_to_skip, [[maybe_unused]] unsigned max_depth
         error_builder.append('\0');
         PRINT_ERROR(error_builder.string_view().characters_without_null_termination());
     }
+#ifndef AK_OS_WINDOWS
+    // Native Telemetry: Write to ~/.ladybird/crash-reports
+    auto* home = getenv("HOME");
+    if (home) {
+        char report_dir[512];
+        snprintf(report_dir, sizeof(report_dir), "%s/.ladybird", home);
+        mkdir(report_dir, 0700);
+        snprintf(report_dir, sizeof(report_dir), "%s/.ladybird/crash-reports", home);
+        mkdir(report_dir, 0700);
+        
+        char report_path[1024];
+        time_t now = time(nullptr);
+        snprintf(report_path, sizeof(report_path), "%s/crash-%lld.log", report_dir, (long long)now);
+        FILE* f = fopen(report_path, "w");
+        if (f) {
+            fprintf(f, "Ladybird Crash Report (Native Telemetry)\n");
+            fprintf(f, "Timestamp: %lld\n", (long long)now);
+            fprintf(f, "Backtrace:\n");
+            for (unsigned i = frames_to_skip; i < num_frames; ++i) {
+                fprintf(f, "  %s\n", syms[i]);
+            }
+            fclose(f);
+            warnln("Crash report saved to {}", StringView { report_path, strlen(report_path) });
+        }
+    }
+#endif
     free(syms);
 }
 #else

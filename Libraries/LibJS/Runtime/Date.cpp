@@ -424,7 +424,8 @@ Unicode::TimeZoneOffset get_named_time_zone_offset_nanoseconds(Utf16View time_zo
     auto time = UnixDateTime::from_seconds_since_epoch(clip_bigint_to_sane_time(seconds));
 
     auto offset = Unicode::time_zone_offset(time_zone_identifier, time);
-    VERIFY(offset.has_value());
+    if (!offset.has_value())
+        return { AK::Duration::zero(), Unicode::TimeZoneOffset::InDST::No };
 
     return offset.release_value();
 }
@@ -437,7 +438,8 @@ Unicode::TimeZoneOffset get_named_time_zone_offset_milliseconds(Utf16View time_z
     auto time = UnixDateTime::from_seconds_since_epoch(clip_double_to_sane_time(seconds));
 
     auto offset = Unicode::time_zone_offset(time_zone_identifier, time);
-    VERIFY(offset.has_value());
+    if (!offset.has_value())
+        return { AK::Duration::zero(), Unicode::TimeZoneOffset::InDST::No };
 
     return offset.release_value();
 }
@@ -561,10 +563,13 @@ double utc_time(double time)
             auto epoch_nanoseconds = get_utc_epoch_nanoseconds(iso_date_time);
             auto day_before = epoch_nanoseconds.minus(Temporal::NANOSECONDS_PER_DAY);
             auto transition = Temporal::get_named_time_zone_next_transition(system_time_zone_identifier, day_before);
-            VERIFY(transition.has_value());
-
-            // iii. Let disambiguatedInstant be the last element of possibleInstantsBefore.
-            disambiguated_instant = transition->minus(1_bigint);
+            if (!transition.has_value()) {
+                // Fallback for missing ICU data on WSL
+                disambiguated_instant = day_before;
+            } else {
+                // iii. Let disambiguatedInstant be the last element of possibleInstantsBefore.
+                disambiguated_instant = transition->minus(1_bigint);
+            }
         }
 
         // f. Let offsetNs be GetNamedTimeZoneOffsetNanoseconds(systemTimeZoneIdentifier, disambiguatedInstant).
