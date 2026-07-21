@@ -5,6 +5,7 @@
  */
 
 #include <AK/Enumerate.h>
+#include <AK/ScopeGuard.h>
 #include <LibCore/Process.h>
 #include <LibCore/System.h>
 #include <LibWebView/Application.h>
@@ -145,7 +146,7 @@ ErrorOr<NonnullRefPtr<WebView::WebContentClient>> launch_web_content_process(IsP
         arguments.append(server.value());
     }
 
-    Array<int, 2> crash_pipe {};
+    Array<int, 2> crash_pipe { -1, -1 };
     auto crash_pipe_or_error = Core::System::pipe2(O_CLOEXEC);
     bool has_crash_pipe = !crash_pipe_or_error.is_error();
     if (has_crash_pipe) {
@@ -158,13 +159,22 @@ ErrorOr<NonnullRefPtr<WebView::WebContentClient>> launch_web_content_process(IsP
         }
     }
 
+    ScopeGuard cleanup_crash_pipe = [&] {
+        if (crash_pipe[0] != -1)
+            (void)Core::System::close(crash_pipe[0]);
+        if (crash_pipe[1] != -1)
+            (void)Core::System::close(crash_pipe[1]);
+    };
+
     auto client = TRY(launch_server_process<WebView::WebContentClient>("WebContent"sv, move(arguments), is_private, initial_page_id, root_navigable_id));
     if (auto system_font_family = WebView::Application::the().system_font_family(); system_font_family.has_value())
         client->async_set_system_font_family(system_font_family.release_value());
 
     if (has_crash_pipe) {
         client->set_crash_pipe_read_fd(crash_pipe[0]);
-        MUST(Core::System::close(crash_pipe[1]));
+        crash_pipe[0] = -1;
+        (void)Core::System::close(crash_pipe[1]);
+        crash_pipe[1] = -1;
     }
 
     return client;

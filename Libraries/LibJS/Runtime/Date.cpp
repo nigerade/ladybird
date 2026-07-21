@@ -564,7 +564,7 @@ double utc_time(double time)
             auto day_before = epoch_nanoseconds.minus(Temporal::NANOSECONDS_PER_DAY);
             auto transition = Temporal::get_named_time_zone_next_transition(system_time_zone_identifier, day_before);
             if (!transition.has_value()) {
-                // Fallback for missing ICU data on WSL
+                dbgln("Date::utc_time: Missing timezone transition data for {}, using fallback", system_time_zone_identifier);
                 disambiguated_instant = day_before;
             } else {
                 // iii. Let disambiguatedInstant be the last element of possibleInstantsBefore.
