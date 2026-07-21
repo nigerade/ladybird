@@ -97,6 +97,7 @@ static ErrorOr<VkPhysicalDevice> pick_physical_device(VkInstance instance)
     if (picked_device != VK_NULL_HANDLE) {
         VkPhysicalDeviceProperties picked_properties;
         vkGetPhysicalDeviceProperties(picked_device, &picked_properties);
+        dbgln("VulkanContext: Selected physical device: {}", picked_properties.deviceName);
         return picked_device;
     }
 

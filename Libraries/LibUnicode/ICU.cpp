@@ -160,7 +160,7 @@ icu::DateTimePatternGenerator* LocaleData::date_time_pattern_generator()
         m_date_time_pattern_generator = adopt_own_if_nonnull(icu::DateTimePatternGenerator::createInstance(locale(), status));
         
         if (icu_failure(status) || !m_date_time_pattern_generator) {
-            dbgln("\033[31;1mICU error fallback for date_time_pattern_generator\033[0m: {}", u_errorName(status));
+            dbgln("ICU error fallback for date_time_pattern_generator: {}", u_errorName(status));
             m_date_time_pattern_generator = nullptr;
             return nullptr;
         }
