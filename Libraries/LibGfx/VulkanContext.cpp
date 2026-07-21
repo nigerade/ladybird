@@ -50,6 +50,22 @@ static ErrorOr<VkInstance> create_instance(uint32_t api_version)
     return instance;
 }
 
+static int score_physical_device(VkPhysicalDeviceProperties const& properties)
+{
+    switch (properties.deviceType) {
+    case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
+        return 1000;
+    case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
+        return 500;
+    case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
+        return 250;
+    case VK_PHYSICAL_DEVICE_TYPE_CPU:
+        return 10;
+    default:
+        return 1;
+    }
+}
+
 static ErrorOr<VkPhysicalDevice> pick_physical_device(VkInstance instance)
 {
     uint32_t device_count = 0;
@@ -63,19 +79,26 @@ static ErrorOr<VkPhysicalDevice> pick_physical_device(VkInstance instance)
     vkEnumeratePhysicalDevices(instance, &device_count, devices.data());
 
     VkPhysicalDevice picked_device = VK_NULL_HANDLE;
-    // Pick discrete GPU or the first device in the list
-    for (auto const& device : devices) {
-        if (picked_device == VK_NULL_HANDLE)
-            picked_device = device;
+    int highest_score = -1;
 
+    for (auto const& device : devices) {
         VkPhysicalDeviceProperties device_properties;
         vkGetPhysicalDeviceProperties(device, &device_properties);
-        if (device_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
+        
+        dbgln("VulkanContext: Enumerated device: {} (Type: {})", device_properties.deviceName, static_cast<int>(device_properties.deviceType));
+        
+        int score = score_physical_device(device_properties);
+        if (score > highest_score) {
+            highest_score = score;
             picked_device = device;
+        }
     }
 
-    if (picked_device != VK_NULL_HANDLE)
+    if (picked_device != VK_NULL_HANDLE) {
+        VkPhysicalDeviceProperties picked_properties;
+        vkGetPhysicalDeviceProperties(picked_device, &picked_properties);
         return picked_device;
+    }
 
     VERIFY_NOT_REACHED();
 }
