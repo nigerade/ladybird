@@ -782,6 +782,7 @@ GC::Ref<WebIDL::Promise> FontFace::load()
                 if (!maybe_typeface) {
                     m_status = Bindings::FontFaceLoadStatus::Error;
                     WebIDL::reject_promise(realm(), m_font_status_promise, WebIDL::NetworkError::create(realm(), "Failed to load font"_utf16));
+                    WebIDL::mark_promise_as_handled(m_font_status_promise);
 
                     // For each FontFaceSet font face is in:
                     for (auto& font_face_set : m_containing_sets) {

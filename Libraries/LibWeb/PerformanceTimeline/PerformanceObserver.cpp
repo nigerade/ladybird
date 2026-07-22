@@ -101,6 +101,9 @@ WebIDL::ExceptionOr<void> PerformanceObserver::observe(Bindings::PerformanceObse
             ENUMERATE_SUPPORTED_PERFORMANCE_ENTRY_TYPES
 #undef __ENUMERATE_SUPPORTED_PERFORMANCE_ENTRY_TYPES
 
+            if (type == EntryTypes::navigation)
+                return false;
+
             dbgln("Potential FIXME: Removing unsupported PerformanceEntry type '{}' from list of observed types in PerformanceObserver::observe()", type);
             return true;
         });
@@ -140,6 +143,9 @@ WebIDL::ExceptionOr<void> PerformanceObserver::observe(Bindings::PerformanceObse
         recognized_type = true;
         ENUMERATE_SUPPORTED_PERFORMANCE_ENTRY_TYPES
 #undef __ENUMERATE_SUPPORTED_PERFORMANCE_ENTRY_TYPES
+
+        if (type == EntryTypes::navigation)
+            recognized_type = true;
 
         if (!recognized_type) {
             dbgln("Potential FIXME: Returning from PerformanceObserver::observe() as we don't support the PerformanceEntry type '{}'", type);

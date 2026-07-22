@@ -20,7 +20,7 @@ constexpr inline auto ERROR_HTML_HEADER = R"~~~(
         <title>Error!</title>
 {}
         <style>
-            :root {
+            :root {{
                 color-scheme: light dark;
                 font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 --bg-color: #e0e5ec;
@@ -28,17 +28,17 @@ constexpr inline auto ERROR_HTML_HEADER = R"~~~(
                 --shadow-light: #ffffff;
                 --shadow-dark: #a3b1c6;
                 --accent-color: #ef4444;
-            }
-            @media (prefers-color-scheme: dark) {
-                :root {
+            }}
+            @media (prefers-color-scheme: dark) {{
+                :root {{
                     --bg-color: #1a202c;
                     --text-color: #cbd5e0;
                     --shadow-light: #2d3748;
                     --shadow-dark: #10141b;
                     --accent-color: #f87171;
-                }
-            }
-            body {
+                }}
+            }}
+            body {{
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -50,8 +50,8 @@ constexpr inline auto ERROR_HTML_HEADER = R"~~~(
                 text-align: center;
                 background-color: var(--bg-color);
                 color: var(--text-color);
-            }
-            .card {
+            }}
+            .card {{
                 padding: 3rem;
                 border-radius: 20px;
                 background: var(--bg-color);
@@ -62,14 +62,14 @@ constexpr inline auto ERROR_HTML_HEADER = R"~~~(
                 gap: 1.5rem;
                 max-width: 600px;
                 width: 100%;
-            }
-            header {
+            }}
+            header {{
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 gap: 1rem;
-            }
-            svg {
+            }}
+            svg {{
                 height: 80px;
                 width: auto;
                 stroke: var(--accent-color);
@@ -78,28 +78,28 @@ constexpr inline auto ERROR_HTML_HEADER = R"~~~(
                 stroke-linecap: round;
                 stroke-linejoin: round;
                 filter: drop-shadow(4px 4px 6px var(--shadow-dark));
-            }
-            h1 {
+            }}
+            h1 {{
                 margin: 0;
                 font-size: 1.75rem;
                 font-weight: 600;
                 color: var(--text-color);
-            }
-            p {
+            }}
+            p {{
                 font-size: 1.1rem;
                 color: var(--text-color);
                 opacity: 0.9;
                 margin: 0;
-            }
-            a {
+            }}
+            a {{
                 color: var(--accent-color);
                 text-decoration: none;
                 font-weight: 500;
-            }
-            a:hover {
+            }}
+            a:hover {{
                 text-decoration: underline;
-            }
-            details {
+            }}
+            details {{
                 text-align: left;
                 width: 100%;
                 background: var(--bg-color);
@@ -108,14 +108,14 @@ constexpr inline auto ERROR_HTML_HEADER = R"~~~(
                 box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
                 margin-top: 1rem;
                 box-sizing: border-box;
-            }
-            summary {
+            }}
+            summary {{
                 cursor: pointer;
                 font-weight: 500;
                 outline: none;
                 color: var(--text-color);
-            }
-            button {
+            }}
+            button {{
                 margin-top: 2rem;
                 padding: 0.75rem 2rem;
                 font-size: 1.1rem;
@@ -128,14 +128,14 @@ constexpr inline auto ERROR_HTML_HEADER = R"~~~(
                 cursor: pointer;
                 transition: all 0.2s ease;
                 font-family: inherit;
-            }
-            button:hover {
+            }}
+            button:hover {{
                 box-shadow: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
                 transform: translateY(2px);
-            }
-            button:active {
+            }}
+            button:active {{
                 box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
-            }
+            }}
         </style>
     </head>
     <body>

@@ -80,6 +80,7 @@ static constexpr unsigned read_only_open_flags = O_CLOEXEC;
 #define IF_DEFINED_close(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_connect(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_dup(if_defined, if_not_defined) if_defined
+#define IF_DEFINED_dup2(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_dup3(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_epoll_create1(if_defined, if_not_defined) if_defined
 #define IF_DEFINED_epoll_ctl(if_defined, if_not_defined) if_defined
@@ -224,6 +225,10 @@ static constexpr unsigned read_only_open_flags = O_CLOEXEC;
 #ifndef __NR_clone3
 #    undef IF_DEFINED_clone3
 #    define IF_DEFINED_clone3(if_defined, if_not_defined) if_not_defined
+#endif
+#ifndef __NR_dup2
+#    undef IF_DEFINED_dup2
+#    define IF_DEFINED_dup2(if_defined, if_not_defined) if_not_defined
 #endif
 #ifndef __NR_dup3
 #    undef IF_DEFINED_dup3
@@ -900,6 +905,7 @@ void SeccompPolicy::allow_file_descriptor_operations()
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, close);
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, fstat);
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, dup);
+    SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, dup2);
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, dup3);
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, pipe2);
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, ftruncate);
@@ -1196,6 +1202,10 @@ void SeccompPolicy::allow_clocks()
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, clock_getres);
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, clock_nanosleep);
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, nanosleep);
+#ifdef __NR_pause
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_pause, 0, 1));
+    append(SECCOMP_ALLOW);
+#endif
     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, restart_syscall);
 }
 

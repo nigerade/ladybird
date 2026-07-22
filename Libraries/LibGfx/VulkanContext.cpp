@@ -138,23 +138,44 @@ static ErrorOr<VkDevice> create_logical_device(VkPhysicalDevice physical_device,
     queue_create_info.pQueuePriorities = &queue_priority;
 
     VkPhysicalDeviceFeatures deviceFeatures {};
+    Vector<char const*> enabled_extensions;
 #ifdef USE_VULKAN_DMABUF_IMAGES
-    Array<char const*, 4> device_extensions = {
+    Array<char const*, 4> requested_extensions = {
         VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
         VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME,
         VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
         VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME,
     };
-#else
-    Array<char const*, 0> device_extensions;
+
+    uint32_t extension_count = 0;
+    vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &extension_count, nullptr);
+    Vector<VkExtensionProperties> available_extensions;
+    available_extensions.resize(extension_count);
+    vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &extension_count, available_extensions.data());
+
+    for (auto const* ext_name : requested_extensions) {
+        bool supported = false;
+        for (auto const& avail_ext : available_extensions) {
+            if (StringView { avail_ext.extensionName, strlen(avail_ext.extensionName) } == StringView { ext_name, strlen(ext_name) }) {
+                supported = true;
+                break;
+            }
+        }
+        if (supported) {
+            enabled_extensions.append(ext_name);
+        } else {
+            dbgln("VulkanContext: Extension {} is not supported by physical device", ext_name);
+        }
+    }
 #endif
+
     VkDeviceCreateInfo create_device_info {};
     create_device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     create_device_info.pQueueCreateInfos = &queue_create_info;
     create_device_info.queueCreateInfoCount = 1;
     create_device_info.pEnabledFeatures = &deviceFeatures;
-    create_device_info.enabledExtensionCount = device_extensions.size();
-    create_device_info.ppEnabledExtensionNames = device_extensions.data();
+    create_device_info.enabledExtensionCount = enabled_extensions.size();
+    create_device_info.ppEnabledExtensionNames = enabled_extensions.data();
 
     if (vkCreateDevice(physical_device, &create_device_info, nullptr, &device) != VK_SUCCESS) {
         return Error::from_string_literal("Logical device creation failed");
