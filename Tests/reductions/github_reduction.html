@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Reduction: Single-Page Application hydration / ES module loading.
+     Bug: SPAs (GitHub, Google) use dynamic import() and fetch() for routing,
+     delaying the load event through async module resolution chains.
+     Target: GitHub (https://github.com) -->
+<html>
+<head><title>Reduction — SPA / ESM (GitHub)</title></head>
+<body>
+<div id="app">Loading...</div>
+<pre id="log"></pre>
+<script type="module">
+const log = document.getElementById('log');
+const app = document.getElementById('app');
+function append(msg) { log.textContent += msg + '\n'; console.log(msg); }
+
+// Test ES module dynamic import chain
+async function init() {
+    append('OK: ES module top-level async init started');
+
+    // Simulate SPA route resolution delay
+    await new Promise(r => setTimeout(r, 100));
+    append('OK: 100ms async delay resolved (simulates network chunk fetch)');
+
+    // Test Promise.all with multiple async operations
+    const results = await Promise.all([
+        new Promise(r => setTimeout(() => r('chunk-a'), 200)),
+        new Promise(r => setTimeout(() => r('chunk-b'), 300)),
+        new Promise(r => setTimeout(() => r('chunk-c'), 150)),
+    ]);
+    append('OK: Parallel chunks resolved: ' + results.join(', '));
+
+    app.textContent = 'App hydrated — ' + results.join(', ');
+    append('OK: DOM updated with hydrated content');
+}
+
+init().catch(e => append('ERROR: ' + e));
+
+window.addEventListener('load', () => {
+    append('OK: load event fired');
+});
+</script>
+</body>
+</html>

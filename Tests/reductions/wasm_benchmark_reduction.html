@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- Reduction: WebAssembly feature detection.
+     Bug: instantiating Wasm modules with unsupported features (GC, TailCall)
+     may cause the event loop to hang instead of returning quickly.
+     Target: Wasm_Benchmark (https://wasm-feature-detect.surma.technology/) -->
+<html>
+<head><title>Reduction — Wasm Feature Detect (Wasm_Benchmark)</title></head>
+<body>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+function append(msg) { log.textContent += msg + '\n'; console.log(msg); }
+
+// Minimal valid Wasm module (empty, no imports/exports)
+const MINIMAL_WASM = new Uint8Array([
+    0x00, 0x61, 0x73, 0x6d,  // magic: \0asm
+    0x01, 0x00, 0x00, 0x00,  // version: 1
+]);
+
+async function detectFeatures() {
+    // 1. Test basic Wasm support
+    const basicOk = WebAssembly.validate(MINIMAL_WASM);
+    append((basicOk ? 'OK' : 'FAIL') + ': Basic Wasm validate()');
+
+    // 2. Test WebAssembly.compile (async path)
+    try {
+        const t0 = performance.now();
+        await WebAssembly.compile(MINIMAL_WASM);
+        append('OK: WebAssembly.compile() in ' + (performance.now() - t0).toFixed(1) + 'ms');
+    } catch (e) {
+        append('FAIL: WebAssembly.compile() threw: ' + e);
+    }
+
+    // 3. Probe Wasm GC — opcode 0xFB (struct.new) — should return false fast
+    // A module with GC proposal type section (func type with ref types)
+    const GC_MODULE = new Uint8Array([
+        0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+        // Type section with a struct type (GC proposal)
+        0x01, 0x04, 0x01, 0x5f, 0x00, 0x00
+    ]);
+    const gcOk = WebAssembly.validate(GC_MODULE);
+    append((gcOk ? 'Supported' : 'Not supported') + ': Wasm GC (0xFB opcodes)');
+
+    // 4. Test instantiation timing
+    try {
+        const t0 = performance.now();
+        const instance = await WebAssembly.instantiate(MINIMAL_WASM, {});
+        append('OK: WebAssembly.instantiate() in ' + (performance.now() - t0).toFixed(1) + 'ms');
+    } catch (e) {
+        append('FAIL: WebAssembly.instantiate() threw: ' + e);
+    }
+}
+
+detectFeatures().then(() => append('=== Feature detection complete ===')).catch(e => append('ERROR: ' + e));
+</script>
+</body>
+</html>

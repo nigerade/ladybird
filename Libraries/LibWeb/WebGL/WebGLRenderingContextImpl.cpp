@@ -14,6 +14,7 @@ extern "C" {
 
 #include <AK/StringView.h>
 #include <AK/Utf16String.h>
+#include <LibCore/ElapsedTimer.h>
 #include <LibJS/Runtime/Array.h>
 #include <LibJS/Runtime/ArrayBuffer.h>
 #include <LibJS/Runtime/DataView.h>
@@ -420,7 +421,24 @@ void WebGLRenderingContextImpl::compile_shader(GC::Ref<WebGLShader> shader)
         return;
     }
     auto shader_handle = handle_or_error.release_value();
+
+    // Measure shader compilation time. Under software rendering (llvmpipe/Mesa),
+    // GLSL compilation can block the event loop for several seconds. This warning
+    // helps identify cases where shader compilation is the root cause of WebDriver
+    // navigation timeouts (see: web-platform compatibility issue #3A).
+    Core::ElapsedTimer compile_timer;
+    compile_timer.start();
+
     m_context->compile_shader(shader_handle);
+
+    auto elapsed_ms = compile_timer.elapsed_milliseconds();
+    if (elapsed_ms > 500) {
+        dbgln("WebGL: WARNING \u2014 shader compilation took {}ms (> 500ms threshold). "
+              "This may cause WebDriver navigation timeouts under software rendering (llvmpipe).",
+            elapsed_ms);
+    } else if (elapsed_ms > 100) {
+        dbgln("WebGL: shader compilation took {}ms", elapsed_ms);
+    }
 }
 
 void WebGLRenderingContextImpl::copy_tex_image2d(WebIDL::UnsignedLong target, WebIDL::Long level, WebIDL::UnsignedLong internalformat, WebIDL::Long x, WebIDL::Long y, WebIDL::Long width, WebIDL::Long height, WebIDL::Long border)

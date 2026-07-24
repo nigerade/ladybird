@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Reduction: Video / Media element loading.
+     Bug: Dailymotion-style pages embed video players that attempt to load
+     streams (HLS/DASH) and block the load event via Media Source Extensions.
+     Target: Dailymotion (https://dailymotion.com) -->
+<html>
+<head><title>Reduction — Media / MSE (Dailymotion)</title></head>
+<body>
+<video id="v" controls width="640" height="360"></video>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+const video = document.getElementById('v');
+function append(msg) { log.textContent += msg + '\n'; console.log(msg); }
+
+// Test MediaSource API availability
+if (typeof MediaSource !== 'undefined') {
+    append('OK: MediaSource API available');
+    const ms = new MediaSource();
+    video.src = URL.createObjectURL(ms);
+
+    ms.addEventListener('sourceopen', () => {
+        append('OK: MediaSource sourceopen fired');
+        const codecs = 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"';
+        const supported = MediaSource.isTypeSupported(codecs);
+        append((supported ? 'OK' : 'WARN') + ': isTypeSupported("' + codecs + '"): ' + supported);
+    });
+} else {
+    append('FAIL: MediaSource API not available');
+}
+
+// Test HTMLVideoElement events
+video.addEventListener('error', (e) => {
+    append('Video error: ' + (video.error ? video.error.code + ' ' + video.error.message : 'unknown'));
+});
+
+video.addEventListener('loadedmetadata', () => {
+    append('OK: loadedmetadata fired — ' + video.videoWidth + 'x' + video.videoHeight);
+});
+
+window.addEventListener('load', () => {
+    append('OK: load event fired');
+});
+
+append('readyState: ' + video.readyState);
+</script>
+</body>
+</html>

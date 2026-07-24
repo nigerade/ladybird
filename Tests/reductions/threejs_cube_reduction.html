@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Reduction: WebGL shader compilation under software renderer (llvmpipe/Mesa).
+     Bug: shader compile timeout causes load event to never fire.
+     Target: ThreeJS_Cube (https://threejs.org/examples/webgl_geometry_cube.html) -->
+<html>
+<head><title>Reduction — WebGL Shader Timeout (ThreeJS_Cube)</title></head>
+<body>
+<canvas id="c" width="400" height="400"></canvas>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+function append(msg) { log.textContent += msg + '\n'; console.log(msg); }
+
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+if (!gl) {
+    append('FAIL: WebGL context creation failed — getContext returned null');
+} else {
+    append('OK: WebGL context created — renderer: ' + gl.getParameter(gl.RENDERER));
+
+    // Minimal vertex shader — exercises shader compilation pipeline
+    const vsSrc = `
+        attribute vec4 a_position;
+        void main() { gl_Position = a_position; }
+    `;
+    const fsSrc = `
+        precision mediump float;
+        void main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }
+    `;
+
+    const t0 = performance.now();
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, vsSrc);
+    gl.compileShader(vs);
+    const dt = (performance.now() - t0).toFixed(1);
+
+    const ok = gl.getShaderParameter(vs, gl.COMPILE_STATUS);
+    append((ok ? 'OK' : 'FAIL') + ': Shader compile in ' + dt + 'ms');
+    if (!ok) append('Error: ' + gl.getShaderInfoLog(vs));
+}
+</script>
+</body>
+</html>

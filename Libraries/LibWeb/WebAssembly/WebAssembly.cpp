@@ -131,13 +131,17 @@ bool validate(JS::VM& vm, WebIDL::BufferSource bytes)
     auto module_or_error = Wasm::Module::parse(stream);
 
     // 3. If module is error, return false.
-    if (module_or_error.is_error())
+    if (module_or_error.is_error()) {
+        dbgln_if(LIBWEB_WASM_DEBUG, "WebAssembly.validate: Parse error: {}", Wasm::parse_error_to_byte_string(module_or_error.error()));
         return false;
+    }
 
     auto& cache = Detail::get_cache(*vm.current_realm());
     auto validation_result = cache.abstract_machine().validate(module_or_error.value(), {}, Wasm::CompileToNative::No);
-    if (validation_result.is_error())
+    if (validation_result.is_error()) {
+        dbgln_if(LIBWEB_WASM_DEBUG, "WebAssembly.validate: Validation error: {}", validation_result.error().error_string);
         return false;
+    }
 
     // 4. Return true.
     return true;

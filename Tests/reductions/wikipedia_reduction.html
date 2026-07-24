@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Reduction: Static page rendering with i18n fetch.
+     Bug: Wikipedia-style pages fetch locale data via XHR after DOMContentLoaded,
+     which may delay load event if XHR callbacks create new pending requests.
+     Target: Wikipedia (https://wikipedia.org) -->
+<html>
+<head><title>Reduction — Static + i18n (Wikipedia)</title></head>
+<body>
+<h1 id="title">Loading title...</h1>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+const title = document.getElementById('title');
+function append(msg) { log.textContent += msg + '\n'; console.log(msg); }
+
+document.addEventListener('DOMContentLoaded', () => {
+    append('OK: DOMContentLoaded fired');
+
+    // Simulate i18n locale fetch (like Wikipedia's mw.loader)
+    fetch('https://en.wikipedia.org/w/api.php?action=query&titles=Main_Page&format=json&origin=*')
+        .then(r => r.json())
+        .then(data => {
+            const pages = data.query ? data.query.pages : {};
+            const page = Object.values(pages)[0];
+            title.textContent = page ? page.title : 'Error';
+            append('OK: i18n fetch resolved — title: ' + title.textContent);
+        })
+        .catch(e => {
+            title.textContent = 'Fetch failed';
+            append('WARN: i18n fetch failed: ' + e.message);
+        });
+});
+
+window.addEventListener('load', () => {
+    append('OK: load event fired');
+});
+</script>
+</body>
+</html>

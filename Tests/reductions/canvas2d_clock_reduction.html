@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- Reduction: Canvas 2D API basic rendering.
+     Bug: requestAnimationFrame / drawImage may block event loop if renderer is slow.
+     Target: Canvas2D_Clock (https://mdn.github.io/dom-examples/canvas/clock/) -->
+<html>
+<head><title>Reduction — Canvas 2D (Canvas2D_Clock)</title></head>
+<body>
+<canvas id="c" width="400" height="400"></canvas>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function append(msg) { log.textContent += msg + '\n'; console.log(msg); }
+
+if (!ctx) {
+    append('FAIL: canvas.getContext("2d") returned null');
+} else {
+    // Draw a simple clock face to exercise arc + fillText APIs
+    const cx = 200, cy = 200, r = 150;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.font = '24px sans-serif';
+    ctx.fillStyle = '#000';
+    ctx.textAlign = 'center';
+    ctx.fillText('12', cx, cy - r + 30);
+
+    append('OK: Canvas 2D arc + fillText rendered successfully');
+    append('OK: Canvas size: ' + canvas.width + 'x' + canvas.height);
+
+    // Test requestAnimationFrame fires
+    requestAnimationFrame(() => {
+        append('OK: requestAnimationFrame callback fired');
+    });
+}
+</script>
+</body>
+</html>

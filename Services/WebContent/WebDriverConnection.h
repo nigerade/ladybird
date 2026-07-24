@@ -195,6 +195,13 @@ private:
     GC::Ptr<Web::HTML::NavigationObserver> m_navigation_observer;
     GC::Ptr<GC::Timer> m_navigation_timer;
 
+    // Network idle heuristic: secondary timer that fires 500ms after pending_loads drops to ≤2.
+    // This prevents premature navigation completion when analytics/tracking scripts keep
+    // fetch() connections open after readyState reaches "complete".
+    GC::Ptr<GC::Timer> m_network_idle_timer;
+    static constexpr int NETWORK_IDLE_QUIET_PERIOD_MS = 500;
+    static constexpr int NETWORK_IDLE_MAX_CONNECTIONS = 2;
+
     bool m_should_complete_driver_execution_when_navigation_starts_or_is_canceled { false };
 };
 

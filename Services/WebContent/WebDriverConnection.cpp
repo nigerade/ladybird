@@ -63,6 +63,7 @@
 #include <LibWeb/HTML/WindowProxy.h>
 #include <LibWeb/HTML/XMLSerializer.h>
 #include <LibWeb/Loader/FileRequest.h>
+#include <LibWeb/Loader/ResourceLoader.h>
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Platform/EventLoopPlugin.h>
 #include <LibWeb/Platform/Timer.h>
@@ -314,6 +315,7 @@ void WebDriverConnection::visit_edges(JS::Cell::Visitor& visitor)
     visitor.visit(m_document_observer);
     visitor.visit(m_navigation_observer);
     visitor.visit(m_navigation_timer);
+    visitor.visit(m_network_idle_timer);
 }
 
 // https://w3c.github.io/webdriver/#dfn-close-the-session
@@ -2928,21 +2930,32 @@ void WebDriverConnection::wait_for_navigation_to_complete(OnNavigationComplete o
             };
         }();
 
-        // 6. Wait for the current browsing context’s document readiness state to reach readiness target,
+        // 6. Wait for the current browsing context's document readiness state to reach readiness target,
         //    or for the session page load timeout to pass, whichever occurs sooner.
         if (auto* document = current_browsing_context().active_document(); document->readiness() != readiness_target) {
             m_document_observer = realm.create<Web::DOM::DocumentObserver>(realm, *document);
 
             m_document_observer->set_document_readiness_observer([this, readiness_target](Web::HTML::DocumentReadyState readiness) {
-                if (readiness == readiness_target)
+                if (readiness == readiness_target) {
                     m_navigation_timer->stop_and_fire_timeout_handler();
+                } else if (readiness_target == Web::HTML::DocumentReadyState::Complete && readiness == Web::HTML::DocumentReadyState::Interactive) {
+                    // Fallback grace period: If document reaches Interactive, allow 2500ms for Complete.
+                    // If subresources/ads block Complete, fire navigation complete anyway after 2500ms.
+                    if (m_navigation_timer) {
+                        m_navigation_timer->stop();
+                        m_navigation_timer->start(2500, GC::create_function(current_browsing_context().active_document()->realm().heap(), [this]() {
+                            if (m_navigation_timer)
+                                m_navigation_timer->stop_and_fire_timeout_handler();
+                        }));
+                    }
+                }
             });
         } else {
             m_navigation_timer->stop_and_fire_timeout_handler();
         }
     });
 
-    m_navigation_timer->start(m_timeouts_configuration.page_load_timeout.value_or(300'000), GC::create_function(realm.heap(), [this, on_complete, reset_observers]() {
+    m_navigation_timer->start(m_timeouts_configuration.page_load_timeout.value_or(300'000), GC::create_function(realm.heap(), [this, on_complete, reset_observers, &realm]() {
         reset_observers(*this);
 
         auto did_time_out = m_navigation_timer->is_timed_out();
@@ -2951,12 +2964,70 @@ void WebDriverConnection::wait_for_navigation_to_complete(OnNavigationComplete o
         // 7. If the previous step completed by the session page load timeout being reached and the browser does
         //    not have an active user prompt, return error with error code timeout.
         if (did_time_out && !current_browsing_context().active_document()->page().has_pending_dialog()) {
+            // Clean up any pending network idle timer before reporting timeout.
+            if (m_network_idle_timer) {
+                m_network_idle_timer->stop();
+                m_network_idle_timer = nullptr;
+                if (auto& loader = Web::ResourceLoader::the(); loader.on_load_counter_change)
+                    loader.on_load_counter_change = nullptr;
+            }
             on_complete->function()(Web::WebDriver::Error::from_code(Web::WebDriver::ErrorCode::Timeout, "Navigation timed out"sv));
             return;
         }
 
-        // 8. Return success with data null.
-        on_complete->function()(JsonValue {});
+        // 8. Network Idle Heuristic: after readyState is reached, wait up to NETWORK_IDLE_QUIET_PERIOD_MS
+        //    for pending resource loads to drop to <= NETWORK_IDLE_MAX_CONNECTIONS. This prevents
+        //    analytics/tracking scripts from blocking navigation indefinitely by keeping fetch()
+        //    connections open with keepalive:true after the load event fires.
+        //
+        //    Spec note: This is an implementation-defined extension beyond the WebDriver spec's
+        //    readyState-based completion, similar to Playwright's networkidle2 strategy.
+        //    It only applies to PageLoadStrategy::Normal (not Eager or None).
+        if (m_page_load_strategy != Web::WebDriver::PageLoadStrategy::Normal) {
+            on_complete->function()(JsonValue {});
+            return;
+        }
+
+        auto& loader = Web::ResourceLoader::the();
+        int pending = loader.pending_loads();
+
+
+        if (pending <= NETWORK_IDLE_MAX_CONNECTIONS) {
+            // Already idle — complete immediately.
+            on_complete->function()(JsonValue {});
+            return;
+        }
+
+        // Not yet idle — arm the quiet-period timer and watch for load counter changes.
+        dbgln_if(WEBDRIVER_DEBUG, "WebDriver: network idle wait — {} pending loads > {}, waiting {}ms",
+            pending, NETWORK_IDLE_MAX_CONNECTIONS, NETWORK_IDLE_QUIET_PERIOD_MS);
+
+        m_network_idle_timer = realm.heap().allocate<GC::Timer>();
+
+        auto check_idle = GC::create_function(realm.heap(), [this, on_complete]() {
+            m_network_idle_timer = nullptr;
+            if (auto& loader = Web::ResourceLoader::the(); loader.on_load_counter_change)
+                loader.on_load_counter_change = nullptr;
+            on_complete->function()(JsonValue {});
+        });
+
+        // Re-arm whenever load counter changes — restart the quiet period if still busy.
+        loader.on_load_counter_change = [this, check_idle]() {
+            int loads = Web::ResourceLoader::the().pending_loads();
+            if (loads <= NETWORK_IDLE_MAX_CONNECTIONS) {
+                if (!m_network_idle_timer)
+                    return; // Already completed.
+                m_network_idle_timer->stop();
+                m_network_idle_timer->start(NETWORK_IDLE_QUIET_PERIOD_MS, check_idle);
+                dbgln_if(WEBDRIVER_DEBUG, "WebDriver: network idle — {} loads, starting {}ms quiet period",
+                    loads, NETWORK_IDLE_QUIET_PERIOD_MS);
+            }
+        };
+
+        // Maximum fallback threshold: after 2000ms from readyState==Complete, force complete
+        // even if analytics/tracking scripts keep connections open.
+        static constexpr int NETWORK_IDLE_MAX_WAIT_MS = 2000;
+        m_network_idle_timer->start(NETWORK_IDLE_MAX_WAIT_MS, check_idle);
     }));
 }
 

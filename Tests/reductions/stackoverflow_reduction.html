@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- Reduction: Network Idle / load event delay caused by pending fetch() calls.
+     Bug: analytics/tracking scripts keep fetch connections open with keepalive:true,
+     preventing the load event from firing within the WebDriver timeout.
+     Target: StackOverflow (https://stackoverflow.com) -->
+<html>
+<head><title>Reduction — Network Idle Timeout (StackOverflow)</title></head>
+<body>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+function append(msg) { log.textContent += msg + '\n'; console.log(msg); }
+
+// Simulate analytics-style background fetches that stay open
+const BEACON_URLS = [
+    'https://httpbin.org/delay/60',  // will stay open for 60s
+];
+
+append('Starting ' + BEACON_URLS.length + ' background fetch() calls...');
+for (const url of BEACON_URLS) {
+    // keepalive:true is how analytics beacons typically operate
+    fetch(url, { keepalive: true, signal: AbortSignal.timeout(5000) })
+        .then(() => append('fetch resolved: ' + url))
+        .catch(e => append('fetch rejected: ' + url + ' — ' + e.message));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    append('OK: DOMContentLoaded fired (document parsed)');
+});
+
+window.addEventListener('load', () => {
+    append('OK: load event fired (all resources loaded)');
+});
+
+// Report after 3 seconds to show readyState progression
+setTimeout(() => {
+    append('readyState at 3s: ' + document.readyState);
+}, 3000);
+</script>
+</body>
+</html>
