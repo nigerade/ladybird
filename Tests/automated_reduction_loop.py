@@ -505,8 +505,12 @@ def write_reduction(name, url, category):
 
 
 def start_webdriver(webdriver_path):
+    if os.name == 'nt':
+        cmd = ["wsl", "--", "bash", "-c", f"export LIBGL_ALWAYS_SOFTWARE=0; ./{webdriver_path.replace('\\', '/')} --port={WEBDRIVER_PORT}"]
+    else:
+        cmd = [webdriver_path, "--port", str(WEBDRIVER_PORT)]
     proc = subprocess.Popen(
-        [webdriver_path, "--port", str(WEBDRIVER_PORT)],
+        cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         env=dict(os.environ, LIBGL_ALWAYS_SOFTWARE="0"),
@@ -535,6 +539,8 @@ def create_session(max_retries=3):
 
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
     ensure_dirs()
 
     print("=" * 70)
