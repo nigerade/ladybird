@@ -44,11 +44,16 @@ def main():
     
     # Start WebDriver process
     print(f"Iniciando {webdriver_path} na porta {WEBDRIVER_PORT}...")
+    if os.name == 'nt':
+        cmd = ["wsl", "--", "bash", "-c", f"export LIBGL_ALWAYS_SOFTWARE=0; ./{webdriver_path.replace('\\', '/')} --port={WEBDRIVER_PORT}"]
+    else:
+        cmd = [webdriver_path, f"--port={WEBDRIVER_PORT}"]
+    
     webdriver_proc = subprocess.Popen(
-        [webdriver_path, f"--port={WEBDRIVER_PORT}"],
+        cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        env=dict(os.environ, LIBGL_ALWAYS_SOFTWARE="0") # Fase D: Força verificação de GPU no WSLg
+        env=dict(os.environ, LIBGL_ALWAYS_SOFTWARE="0") # Fase D: Forca verificacao de GPU no WSLg
     )
     
     time.sleep(2) # Espera o servidor subir

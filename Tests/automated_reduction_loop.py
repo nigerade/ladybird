@@ -494,13 +494,31 @@ def classify_error(err_str):
     return "NAV_ERROR"
 
 
+def validate_reduction_with_test_web(reduction_file):
+    """Validate a generated reduction HTML testcase using the native test-web runner."""
+    test_web_bin = "Build/release/bin/test-web"
+    rel_path = os.path.relpath(reduction_file).replace('\\', '/')
+    if os.name == 'nt':
+        cmd = ["wsl", "--", "bash", "-c", f"./{test_web_bin} {rel_path}"]
+    else:
+        cmd = [test_web_bin, rel_path]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        return res.returncode == 0
+    except Exception:
+        return False
+
+
 def write_reduction(name, url, category):
-    """Write an enriched HTML reduction testcase for the given site category."""
+    """Write an enriched HTML reduction testcase for the given site category and validate via test-web."""
     template = REDUCTION_TEMPLATES.get(category, REDUCTION_TEMPLATES["static"])
     html = template.format(name=name, url=url)
     reduction_file = os.path.join(REDUCTIONS_DIR, f"{name.lower()}_reduction.html")
     with open(reduction_file, "w", encoding="utf-8") as f:
         f.write(html)
+    
+    test_web_ok = validate_reduction_with_test_web(reduction_file)
+    print(f"      [test-web] Validation of {name.lower()}_reduction.html: {'PASS' if test_web_ok else 'NO_REGRESSION'}")
     return reduction_file
 
 

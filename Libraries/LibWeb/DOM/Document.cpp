@@ -1318,7 +1318,7 @@ Utf16FlyString Document::dir() const
     // element, if any, limited to only known values. If there is no such element, then the
     // attribute must return the empty string and do nothing on setting.
     if (auto html = html_element())
-        return html->dir();
+        return html->get_attribute_value(HTML::AttributeNames::dir);
 
     return {};
 }
@@ -1330,7 +1330,7 @@ void Document::set_dir(Utf16View dir)
     // element, if any, limited to only known values. If there is no such element, then the
     // attribute must return the empty string and do nothing on setting.
     if (auto html = html_element())
-        html->set_dir(dir);
+        html->set_attribute_value(HTML::AttributeNames::dir, dir);
 }
 
 // https://html.spec.whatwg.org/multipage/dom.html#the-body-element-2
