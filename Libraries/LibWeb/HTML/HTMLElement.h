@@ -77,9 +77,6 @@ public:
     bool translate() const;
     void set_translate(bool);
 
-    Utf16FlyString dir() const;
-    void set_dir(Utf16View);
-
     virtual bool is_focusable() const override;
     bool is_content_editable() const;
     Utf16FlyString content_editable() const;
@@ -106,9 +103,6 @@ public:
 
     [[nodiscard]] Utf16String access_key_label() const;
 
-    bool spellcheck() const;
-    void set_spellcheck(bool);
-
     Utf16FlyString writing_suggestions() const;
     void set_writing_suggestions(Utf16View);
 
@@ -121,8 +115,6 @@ public:
     };
 
     AutocapitalizationHint own_autocapitalization_hint() const;
-    Utf16FlyString autocapitalize() const;
-    void set_autocapitalize(Utf16View);
 
     enum class AutocorrectionState {
         On,
@@ -130,8 +122,6 @@ public:
     };
 
     AutocorrectionState used_autocorrection_state() const;
-    bool autocorrect() const;
-    void set_autocorrect(bool);
 
     bool fire_a_synthetic_pointer_event(Utf16FlyString const& type, DOM::Element& target, bool not_trusted);
 
@@ -144,7 +134,6 @@ public:
 
     WebIDL::ExceptionOr<GC::Ref<ElementInternals>> attach_internals();
 
-    void set_popover(Optional<Utf16String> value);
     Optional<Utf16FlyString> popover() const;
     Optional<Utf16FlyString> opened_in_popover_mode() const { return m_opened_in_popover_mode; }
 
