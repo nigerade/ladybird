@@ -98,7 +98,18 @@ WebIDL::ExceptionOr<GC::Ref<DOM::Document>> DOMParser::parse_from_string(Trusted
             document->remove_all_children(true);
             // 2. Let root be the result of creating an element given document, "parsererror", and "http://www.mozilla.org/newlayout/xml/parsererror.xml".
             auto root = DOM::create_element(*document, "parsererror"_utf16_fly_string, "http://www.mozilla.org/newlayout/xml/parsererror.xml"_utf16_fly_string).release_value_but_fixme_should_propagate_errors();
-            // FIXME: 3. Optionally, add attributes or children to root to describe the nature of the parsing error.
+            // 3. Optionally, add attributes or children to root to describe the nature of the parsing error.
+            Utf16String error_message;
+            if (result.is_error()) {
+                error_message = Utf16String::formatted("{}", result.error());
+            } else if (!parser.parse_error_causes().is_empty()) {
+                error_message = Utf16String::formatted("{}", parser.parse_error_causes().first());
+            } else {
+                error_message = "XML well-formedness or namespace error"_utf16;
+            }
+            auto text_node = document->create_text_node(move(error_message));
+            MUST(root->append_child(text_node));
+
             // 4. Append root to document.
             MUST(document->append_child(*root));
         }
