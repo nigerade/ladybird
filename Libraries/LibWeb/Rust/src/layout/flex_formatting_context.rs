@@ -2412,9 +2412,18 @@ impl<'pass> FlexFormattingContext<'pass> {
         // of a flex container are the content edges of the flex container.
 
         let cross_alignment = match self.alignment_for_item(node) {
-            // FIXME: Implement this
-            //  Fallthrough
-            align_items::BASELINE | align_items::FLEX_START | align_items::STRETCH | align_items::NORMAL => {
+            // https://drafts.csswg.org/css-flexbox-1/#abspos-items
+            // For baseline alignment, the cross-axis static position is the cross-start edge of the flex container,
+            // i.e. the same as flex-start. Baseline-aligned items are initially placed at the cross-start edge
+            // and their positions are later adjusted to align baselines (resolve_baseline_aligned_items()).
+            align_items::BASELINE => {
+                if self.cross_axis_is_reverse() {
+                    StaticPositionAlignment::End
+                } else {
+                    StaticPositionAlignment::Start
+                }
+            }
+            align_items::FLEX_START | align_items::STRETCH | align_items::NORMAL => {
                 if self.cross_axis_is_reverse() {
                     StaticPositionAlignment::End
                 } else {
@@ -2428,7 +2437,10 @@ impl<'pass> FlexFormattingContext<'pass> {
                     StaticPositionAlignment::End
                 }
             }
+            // 'start' and 'self-start' align to the start of the writing mode, not the flex-start edge,
+            // so they are independent of cross-axis direction reversal.
             align_items::START | align_items::SELF_START => StaticPositionAlignment::Start,
+            // 'end' and 'self-end' align to the end of the writing mode, not the flex-end edge.
             align_items::END | align_items::SELF_END => StaticPositionAlignment::End,
             align_items::CENTER => StaticPositionAlignment::Center,
             _ => StaticPositionAlignment::Start,
