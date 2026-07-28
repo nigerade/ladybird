@@ -158,6 +158,8 @@ RefPtr<StyleValue const> Parser::parse_coordinating_value_list_shorthand(TokenSt
     return ShorthandStyleValue::create(shorthand_id, longhand_ids_including_reset_only_longhands, longhand_values);
 }
 
+// Note: Legacy property aliases with prefix `-webkit-` (such as `-webkit-user-select`, `-webkit-box-sizing`, etc.)
+// are mapped to their standard PropertyIDs via `Properties.json` and resolved in `property_id_from_string()`.
 RefPtr<StyleValue const> Parser::parse_css_value_for_property(PropertyID property_id, TokenStream<ComponentValue>& tokens)
 {
     return parse_css_value_for_properties({ &property_id, 1 }, tokens)
