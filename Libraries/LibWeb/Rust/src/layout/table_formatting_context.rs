@@ -259,6 +259,8 @@ pub(crate) struct Column {
     pub(crate) is_constrained: bool,
     // Store whether the column has originating cells, defined in https://www.w3.org/TR/css-tables-3/#terminology.
     pub(crate) has_originating_cells: bool,
+    // Store whether the column has visibility:collapse.
+    pub(crate) is_collapsed: bool,
 }
 
 fn total_used(columns: &[Column]) -> CssPixels {
@@ -1829,6 +1831,20 @@ impl<'pass> TableFormattingContext<'pass> {
         for cell in &self.cells {
             self.columns[cell.column_index].has_originating_cells = true;
         }
+        // CSS::Visibility::Collapse is pinned to zero in LayoutRustBridge.cpp.
+        let mut column_index = 0usize;
+        for column_group in self.matching_children(self.table_box, |facts| facts.is_table_column_group()) {
+            let group_collapsed = self.style_facts(column_group).visibility == 0;
+            for column in self.matching_children(column_group, |facts| facts.is_table_column()) {
+                let span = self.table_facts(column).column_span as usize;
+                let col_collapsed = group_collapsed || self.style_facts(column).visibility == 0;
+                let end = (column_index + span).min(table_grid.column_count);
+                while column_index < end {
+                    self.columns[column_index].is_collapsed = col_collapsed;
+                    column_index += 1;
+                }
+            }
+        }
 
         // The containing block of every internal table box and caption is the table wrapper;
         // the table's own input carries the wrapper's constraints, and participant percentages
@@ -2012,7 +2028,8 @@ impl<'pass> TableFormattingContext<'pass> {
             let cell = self.cells[cell_index];
             let style = self.style_facts(cell.box_);
             let span_inline = (0..cell.column_span).fold(CssPixels::default(), |sum, index| {
-                sum + self.columns[cell.column_index + index].used_inline_size
+                let col = &self.columns[cell.column_index + index];
+                if col.is_collapsed { sum } else { sum + col.used_inline_size }
             });
             let used = self.used_values(cell.box_);
             used.padding_top.set(style.padding_top().to_px(inline_basis));
@@ -2036,10 +2053,13 @@ impl<'pass> TableFormattingContext<'pass> {
             // The position of any table cell, track, or track group is defined by the sums of its spanned columns and rows:
             // - the inline/block sizes of all spanned visible columns/rows
             // - the inline/block border spacing times the amount of spanned visible columns/rows minus one
-            // FIXME: Account for visibility.
+            let visible_column_span = (0..cell.column_span)
+                .filter(|&i| !self.columns[cell.column_index + i].is_collapsed)
+                .count();
+            let spacing_columns = if visible_column_span > 0 { visible_column_span - 1 } else { 0 };
             used.set_content_inline_size(
                 span_inline - used.border_box_left(collapsed) - used.border_box_right(collapsed)
-                    + inline_spacing * (cell.column_span - 1),
+                    + inline_spacing * spacing_columns,
             );
 
             let outer_space = self.available_space;
@@ -2305,7 +2325,12 @@ impl<'pass> TableFormattingContext<'pass> {
         // excluded to be consistent with the handling of row span 1 case above, which uses the content
         // block size (no top and bottom borders) of the row.
         let mut span = CssPixels::default();
+        let mut visible_row_count = 0usize;
         for index in 0..cell.row_span {
+            if self.rows[cell.row_index + index].is_collapsed {
+                continue;
+            }
+            visible_row_count += 1;
             let used = self.used_values(self.rows[cell.row_index + index].box_);
             if index == 0 {
                 span += used.content_block_size.get() + used.border_box_bottom(false);
@@ -2319,8 +2344,8 @@ impl<'pass> TableFormattingContext<'pass> {
         // The logical size is the sum of:
         // - the inline/block sizes of all spanned visible columns/rows
         // - the inline/block border spacing times the amount of spanned visible columns/rows minus one
-        // FIXME: Account for visibility.
-        span + self.border_spacing_block() * (cell.row_span - 1)
+        let spacing_rows = if visible_row_count > 0 { visible_row_count - 1 } else { 0 };
+        span + self.border_spacing_block() * spacing_rows
     }
 
     fn anonymous_cell_wraps_flex_or_grid(&mut self, cell: TableCell) -> bool {
@@ -2339,7 +2364,9 @@ impl<'pass> TableFormattingContext<'pass> {
         let mut offset = CssPixels::default();
         for column in &mut self.columns {
             column.inline_offset = offset;
-            offset += column.used_inline_size;
+            if !column.is_collapsed {
+                offset += column.used_inline_size;
+            }
         }
         let spacing = self.border_spacing_inline();
         let collapsed = self.style_facts(self.table_box).border_collapse != BORDER_COLLAPSE_SEPARATE;
@@ -2398,11 +2425,13 @@ impl<'pass> TableFormattingContext<'pass> {
             // left/top location is the sum of:
             // - for top: the height reserved for top captions (including margins), if any
             // - the padding-left/padding-top and border-left-width/border-top-width of the table
-            // FIXME: Account for visibility.
+            let visible_columns_before = (0..cell.column_index)
+                .filter(|&i| !self.columns[i].is_collapsed)
+                .count();
             let x = row_used.content_offset.get().x
                 + used.border_box_left(collapsed)
                 + self.columns[cell.column_index].inline_offset
-                + spacing * cell.column_index;
+                + spacing * visible_columns_before;
             let y = row_used.content_offset.get().y + used.border_box_top(collapsed);
             self.place_child(cell.box_, x, y);
         }
