@@ -507,13 +507,12 @@ impl<'pass> SvgFormattingContext<'pass> {
             //
             // NOTE: If a height had not been provided by the svg element, it was set to the height of the container
             let style = self.style_facts(self.box_);
-            if style.width().is_length() {
-                used.set_content_inline_size(style.width().to_px(CssPixels::default()));
+            if style.width().is_length_percentage() {
+                used.set_content_inline_size(style.width().to_px(input.available_space.inline_size.to_px_or_zero()));
             }
-            if style.height().is_length() {
-                used.set_content_block_size(style.height().to_px(CssPixels::default()));
+            if style.height().is_length_percentage() {
+                used.set_content_block_size(style.height().to_px(input.available_space.block_size.to_px_or_zero()));
             }
-            // FIXME: In SVG 2, length can also be a percentage. We'll need to support that.
         }
 
         // NOTE: We consider all SVG root elements to have definite size in both axes.
@@ -638,12 +637,11 @@ impl<'pass> SvgFormattingContext<'pass> {
         } else if facts.is_foreign_object_box && self.state.node_facts(&self.callbacks, child).is_block_container() {
             let child_used_pointer = self.create_used_values(child);
             let style = self.style_facts(child);
-            let available_space = self.available_space.unwrap();
             let rect = SvgCssPixelRect {
-                x: style.x().to_px(available_space.inline_size.to_px_or_zero()),
-                y: style.y().to_px(available_space.block_size.to_px_or_zero()),
-                width: style.width().to_px(available_space.inline_size.to_px_or_zero()),
-                height: style.height().to_px(available_space.block_size.to_px_or_zero()),
+                x: style.x().to_px(self.viewport_width),
+                y: style.y().to_px(self.viewport_height),
+                width: style.width().to_px(self.viewport_width),
+                height: style.height().to_px(self.viewport_height),
             };
 
             let mut svg_transform = parent_svg_transform;
