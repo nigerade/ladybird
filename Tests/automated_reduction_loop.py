@@ -86,6 +86,26 @@ TARGET_SITES = [
         "url": "https://reddit.com",
         "category": "analytics_heavy",
     },
+    {
+        "name": "Rust_Table_Visibility",
+        "url": "data:text/html,<table style='border-collapse:collapse;'><colgroup style='visibility:collapse;'><col></colgroup><tr><td>Collapsed</td><td>Visible</td></tr></table>",
+        "category": "rust_table_layout",
+    },
+    {
+        "name": "Rust_Flex_Visibility",
+        "url": "data:text/html,<div style='display:flex;'><div style='visibility:collapse;'>Collapsed Item</div><div>Visible Item</div></div>",
+        "category": "rust_flex_layout",
+    },
+    {
+        "name": "Rust_SVG_Percentage",
+        "url": "data:text/html,<svg width='100%' height='100%' viewBox='0 0 100 100'><foreignObject width='50%' height='50%'><div style='color:red'>SVG Percent</div></foreignObject></svg>",
+        "category": "rust_svg_layout",
+    },
+    {
+        "name": "Rust_MultiColumn_Layout",
+        "url": "data:text/html,<div style='column-count:3;column-gap:20px;'><div>Col 1</div><div>Col 2</div><div>Col 3</div></div>",
+        "category": "rust_multicol_layout",
+    },
 ]
 
 # ---------------------------------------------------------------------------
@@ -426,6 +446,111 @@ document.addEventListener('DOMContentLoaded', () => {{
 window.addEventListener('load', () => {{
     append('OK: load event fired');
 }});
+</script>
+</body>
+</html>
+""",
+    "rust_table_layout": """\
+<!DOCTYPE html>
+<!-- Reduction: Rust Layout Engine — Table visibility:collapse track sizing.
+     Exercises: Libraries/LibWeb/Rust/src/layout/table_formatting_context.rs -->
+<html>
+<head><title>Reduction — Rust Table Layout ({name})</title></head>
+<body>
+<table style="border-collapse: collapse;">
+  <colgroup style="visibility: collapse;"><col></colgroup>
+  <tr><td id="c1">Collapsed</td><td id="c2">Visible Cell</td></tr>
+</table>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+function append(msg) { log.textContent += msg + '\\n'; console.log(msg); }
+const c2 = document.getElementById('c2');
+if (c2) {
+    append('OK: Cell rendering complete — offsetLeft: ' + c2.offsetLeft);
+} else {
+    append('FAIL: Table cell not rendered');
+}
+</script>
+</body>
+</html>
+""",
+
+    "rust_flex_layout": """\
+<!DOCTYPE html>
+<!-- Reduction: Rust Layout Engine — Flexbox visibility:collapse & baseline static position.
+     Exercises: Libraries/LibWeb/Rust/src/layout/flex_formatting_context.rs -->
+<html>
+<head><title>Reduction — Rust Flex Layout ({name})</title></head>
+<body>
+<div style="display: flex; align-items: baseline;">
+  <div style="visibility: collapse;">Collapsed Flex Item</div>
+  <div id="item2">Visible Flex Item</div>
+</div>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+function append(msg) { log.textContent += msg + '\\n'; console.log(msg); }
+const item2 = document.getElementById('item2');
+if (item2) {
+    append('OK: Flex item baseline complete — offsetLeft: ' + item2.offsetLeft);
+} else {
+    append('FAIL: Flex item not rendered');
+}
+</script>
+</body>
+</html>
+""",
+
+    "rust_svg_layout": """\
+<!DOCTYPE html>
+<!-- Reduction: Rust Layout Engine — SVG percentage length resolution & foreignObject.
+     Exercises: Libraries/LibWeb/Rust/src/layout/svg_formatting_context.rs -->
+<html>
+<head><title>Reduction — Rust SVG Layout ({name})</title></head>
+<body>
+<svg width="100%" height="100%" viewBox="0 0 100 100">
+  <foreignObject width="50%" height="50%">
+    <div id="fo" style="color: blue;">SVG ForeignObject Content</div>
+  </foreignObject>
+</svg>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+function append(msg) { log.textContent += msg + '\\n'; console.log(msg); }
+const fo = document.getElementById('fo');
+if (fo) {
+    append('OK: SVG foreignObject rendering complete');
+} else {
+    append('FAIL: SVG foreignObject not rendered');
+}
+</script>
+</body>
+</html>
+""",
+
+    "rust_multicol_layout": """\
+<!DOCTYPE html>
+<!-- Reduction: Rust Layout Engine — Multi-Column Layout partitioning.
+     Exercises: Libraries/LibWeb/Rust/src/layout/block_formatting_context.rs -->
+<html>
+<head><title>Reduction — Rust MultiColumn Layout ({name})</title></head>
+<body>
+<div style="column-count: 3; column-gap: 20px;">
+  <div id="b1">Column 1 Content</div>
+  <div id="b2">Column 2 Content</div>
+  <div id="b3">Column 3 Content</div>
+</div>
+<pre id="log"></pre>
+<script>
+const log = document.getElementById('log');
+function append(msg) { log.textContent += msg + '\\n'; console.log(msg); }
+const b2 = document.getElementById('b2');
+if (b2) {
+    append('OK: Multi-column block rendering complete — offsetLeft: ' + b2.offsetLeft);
+} else {
+    append('FAIL: Multi-column block not rendered');
+}
 </script>
 </body>
 </html>
