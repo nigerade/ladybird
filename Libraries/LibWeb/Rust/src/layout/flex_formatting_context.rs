@@ -292,6 +292,10 @@ impl<'pass> FlexFormattingContext<'pass> {
         self.used_flex_wrap() == flex_wrap::NOWRAP
     }
 
+    fn is_collapsed(&self, index: usize) -> bool {
+        self.style(self.flex_items[index].box_).visibility == crate::css::css_enums::visibility::COLLAPSE
+    }
+
     fn main_axis_is_horizontal(&self) -> bool {
         if self.is_row_layout() {
             self.inline_axis_is_horizontal(self.flex_container)
@@ -2336,20 +2340,38 @@ impl<'pass> FlexFormattingContext<'pass> {
     fn copy_dimensions_from_flex_items_to_boxes(&mut self) {
         let reference = self.container_used().content_inline_size.get();
         for index in 0..self.flex_items.len() {
-            let style = self.style(self.flex_items[index].box_);
-            {
+            if self.is_collapsed(index) {
                 let used = self.item_used_mut(index);
-                used.margin_left.set(style.margin_left().to_px(reference));
-                used.margin_right.set(style.margin_right().to_px(reference));
-                used.margin_top.set(style.margin_top().to_px(reference));
-                used.margin_bottom.set(style.margin_bottom().to_px(reference));
-                used.border_left.set(style.border_left_width);
-                used.border_right.set(style.border_right_width);
-                used.border_top.set(style.border_top_width);
-                used.border_bottom.set(style.border_bottom_width);
+                used.margin_left.set(CssPixels::default());
+                used.margin_right.set(CssPixels::default());
+                used.margin_top.set(CssPixels::default());
+                used.margin_bottom.set(CssPixels::default());
+                used.border_left.set(CssPixels::default());
+                used.border_right.set(CssPixels::default());
+                used.border_top.set(CssPixels::default());
+                used.border_bottom.set(CssPixels::default());
+                used.padding_left.set(CssPixels::default());
+                used.padding_right.set(CssPixels::default());
+                used.padding_top.set(CssPixels::default());
+                used.padding_bottom.set(CssPixels::default());
+                self.set_main_size(index, CssPixels::default());
+                self.set_cross_size(index, CssPixels::default());
+            } else {
+                let style = self.style(self.flex_items[index].box_);
+                {
+                    let used = self.item_used_mut(index);
+                    used.margin_left.set(style.margin_left().to_px(reference));
+                    used.margin_right.set(style.margin_right().to_px(reference));
+                    used.margin_top.set(style.margin_top().to_px(reference));
+                    used.margin_bottom.set(style.margin_bottom().to_px(reference));
+                    used.border_left.set(style.border_left_width);
+                    used.border_right.set(style.border_right_width);
+                    used.border_top.set(style.border_top_width);
+                    used.border_bottom.set(style.border_bottom_width);
+                }
+                self.set_main_size(index, self.flex_items[index].main_size.unwrap());
+                self.set_cross_size(index, self.flex_items[index].cross_size.unwrap());
             }
-            self.set_main_size(index, self.flex_items[index].main_size.unwrap());
-            self.set_cross_size(index, self.flex_items[index].cross_size.unwrap());
         }
     }
 
@@ -2769,7 +2791,7 @@ impl<'pass> FlexFormattingContext<'pass> {
         // However, for a multi-line container, it is simply the largest min-content contribution of all the non-collapsed flex items in the flex container.
         if !self.is_single_line() && self.available_space_for_items.unwrap().main == AvailableSize::MinContent {
             return (0..self.flex_items.len())
-                // FIXME: Skip collapsed flex items.
+                .filter(|&index| !self.is_collapsed(index))
                 .map(|index| self.calculate_main_content_contribution(index, false))
                 .max()
                 .unwrap_or_default();
@@ -2787,6 +2809,9 @@ impl<'pass> FlexFormattingContext<'pass> {
         //    This is the item’s desired flex fraction.
         let min_content = self.available_space_for_items.unwrap().main == AvailableSize::MinContent;
         for index in 0..self.flex_items.len() {
+            if self.is_collapsed(index) {
+                continue;
+            }
             let contribution = self.calculate_main_content_contribution(index, !min_content);
             let result = contribution - self.flex_items[index].outer_flex_base_size();
             let mut adjusted = result;
@@ -2823,6 +2848,9 @@ impl<'pass> FlexFormattingContext<'pass> {
             let mut grow_sum = 0.0f32;
             let mut shrink_sum = 0.0f32;
             for index in self.flex_lines[line_index].items.iter().copied() {
+                if self.is_collapsed(index) {
+                    continue;
+                }
                 greatest = greatest.max(self.flex_items[index].desired_flex_fraction as f32);
                 let node = self.flex_items[index].box_;
                 grow_sum += self.style(node).flex_grow as f32;
@@ -2848,6 +2876,9 @@ impl<'pass> FlexFormattingContext<'pass> {
             //    and the chosen flex fraction, then clamp that result by the max main size floored by the min main size.
             let mut sum = CssPixels::default();
             for index in self.flex_lines[line_index].items.iter().copied() {
+                if self.is_collapsed(index) {
+                    continue;
+                }
                 let desired = self.flex_items[index].desired_flex_fraction;
                 let style = self.style(self.flex_items[index].box_);
                 let product = if desired > 0.0 {
@@ -2889,6 +2920,7 @@ impl<'pass> FlexFormattingContext<'pass> {
         if self.is_single_line() {
             let calculate_largest = |context: &Self, resolve_percentages: bool| {
                 (0..context.flex_items.len())
+                    .filter(|&index| !context.is_collapsed(index))
                     .map(|index| context.calculate_cross_content_contribution(index, resolve_percentages, !min_content))
                     .max()
                     .unwrap_or_default()
@@ -2909,6 +2941,7 @@ impl<'pass> FlexFormattingContext<'pass> {
             // The min-content cross size is the largest min-content contribution among all of its flex items.
             let calculate_largest = |context: &Self, resolve_percentages: bool| {
                 (0..context.flex_items.len())
+                    .filter(|&index| !context.is_collapsed(index))
                     .map(|index| context.calculate_cross_content_contribution(index, resolve_percentages, false))
                     .max()
                     .unwrap_or_default()
@@ -3078,7 +3111,15 @@ impl<'pass> FlexFormattingContext<'pass> {
         // 9. Handle 'align-content: stretch'.
         self.handle_align_content_stretch();
         // 10. Collapse visibility:collapse items.
-        // FIXME: This
+        for index in 0..self.flex_items.len() {
+            if self.is_collapsed(index) {
+                self.flex_items[index].main_size = Some(CssPixels::default());
+                self.flex_items[index].cross_size = Some(CssPixels::default());
+                self.flex_items[index].margins = DirectionAgnosticMargins::default();
+                self.flex_items[index].borders = DirectionAgnosticMargins::default();
+                self.flex_items[index].padding = DirectionAgnosticMargins::default();
+            }
+        }
 
         // 11. Determine the used cross size of each flex item.
         self.determine_used_cross_size_of_each_flex_item();
@@ -3115,6 +3156,9 @@ impl<'pass> FlexFormattingContext<'pass> {
             // AD-HOC: Finally, layout the inside of all flex items.
             self.copy_dimensions_from_flex_items_to_boxes();
             for index in 0..self.flex_items.len() {
+                if self.is_collapsed(index) {
+                    continue;
+                }
                 self.layout_inside_item(frame, index);
             }
             self.resolve_baseline_aligned_items();
