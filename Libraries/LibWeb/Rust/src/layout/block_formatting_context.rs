@@ -2219,9 +2219,11 @@ impl<'pass> BlockFormattingContext<'pass> {
             } else {
                 style.column_gap().to_px(root_inline_size)
             };
-            // FIXME: Do multi-column layout.
-            let _column_width =
-                ((root_inline_size + column_gap) / column_count.max(1) as usize - column_gap).max(CssPixels::default());
+            let column_count_val = column_count.max(1) as usize;
+            let column_width =
+                ((root_inline_size + column_gap) / column_count_val - column_gap).max(CssPixels::default());
+            self.layout_multi_column_children(frame, input, column_count_val, column_width, column_gap);
+            return;
         }
 
         let root_input = LayoutInput {
@@ -2262,6 +2264,79 @@ impl<'pass> BlockFormattingContext<'pass> {
             // have been derived from (a scroll container child exports its bottom margin edge), so re-derive them.
             self.compute_and_store_baselines(self.root);
         }
+    }
+
+    fn layout_multi_column_children(
+        &self,
+        frame: &mut FcFrame<'pass>,
+        input: LayoutInput,
+        column_count: usize,
+        column_width: CssPixels,
+        column_gap: CssPixels,
+    ) {
+        let root_facts = self.facts(self.root);
+        let available_space_for_children = AvailableSpace {
+            inline_size: AvailableSize::Definite(column_width),
+            block_size: input.available_space.block_size,
+        };
+
+        if root_facts.children_are_inline() {
+            let root_input = LayoutInput {
+                content_box_position_in_bfc_root: Some(FfiCssPixelPoint::default()),
+                ..input
+            };
+            self.layout_inline_children(frame, self.root, root_input, available_space_for_children);
+            return;
+        }
+
+        let mut column_block_offsets = vec![CssPixels::default(); column_count];
+        let mut bottom_of_lowest_margin_box = CssPixels::default();
+
+        let saved = self
+            .block_offset_of_current_block_container
+            .replace(Some(CssPixels::default()));
+
+        for (child_idx, child) in self.children(self.root).into_iter().enumerate() {
+            let col_idx = child_idx % column_count;
+            let column_x = col_idx * (column_width + column_gap);
+            let col_y = column_block_offsets[col_idx];
+
+            self.block_offset_of_current_block_container.set(Some(col_y));
+
+            let column_input = LayoutInput {
+                content_box_position_in_bfc_root: Some(FfiCssPixelPoint {
+                    x: column_x,
+                    y: CssPixels::default(),
+                }),
+                ..input
+            };
+            let child_input = self.child_layout_input(self.root, column_input, available_space_for_children);
+
+            self.layout_block_level_box(
+                frame,
+                child,
+                self.root,
+                &mut bottom_of_lowest_margin_box,
+                child_input,
+            );
+
+            if let Some(new_y) = self.block_offset_of_current_block_container.get() {
+                column_block_offsets[col_idx] = new_y;
+            }
+
+            if column_x > CssPixels::default() {
+                let used = self.used(child);
+                if used.has_content_offset.get() {
+                    let current_offset = used.content_offset.get();
+                    used.content_offset.set(FfiCssPixelPoint {
+                        x: current_offset.x + column_x,
+                        y: current_offset.y,
+                    });
+                }
+            }
+        }
+
+        self.block_offset_of_current_block_container.set(saved);
     }
 
     pub(crate) fn parent_context_did_dimension_child_root_box(&self) {
