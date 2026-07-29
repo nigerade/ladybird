@@ -1,0 +1,24 @@
+Viewport <#document> at [0,0] [0+0+0 800 0+0+0] [0+0+0 600 0+0+0] [BFC] children: not-inline
+  BlockContainer <html> at [0,0] [0+0+0 800 0+0+0] [0+0+0 218 0+0+0] [BFC] children: not-inline
+    BlockContainer <body> at [8,8] [8+0+0 784 0+0+8] [8+0+0 202 0+0+8] children: inline
+      frag 0 from SVGSVGBox start: 0, length: 0, rect: [9,9 200x200] baseline: 202
+      SVGSVGBox <svg> at [9,9] [0+1+0 200 0+1+0] [0+1+0 200 0+1+0] [SVG] children: inline
+        TextNode <#text> (not painted)
+        SVGForeignObjectBox <foreignObject> at [19,19] [0+0+0 80 0+0+0] [0+0+0 80 0+0+0] [BFC] children: not-inline
+          BlockContainer <(anonymous)> at [19,19] [0+0+0 80 0+0+0] [0+0+0 0 0+0+0] children: inline
+            TextNode <#text> (not painted)
+          BlockContainer <div> at [19,19] [0+0+0 80 0+0+0] [0+0+0 0 0+0+0] children: not-inline
+          BlockContainer <(anonymous)> at [19,19] [0+0+0 80 0+0+0] [0+0+0 0 0+0+0] children: inline
+            TextNode <#text> (not painted)
+        TextNode <#text> (not painted)
+      TextNode <#text> (not painted)
+
+ViewportPaintable (Viewport<#document>) [0,0 800x600]
+  PaintableWithLines (BlockContainer<HTML>) [0,0 800x218]
+    PaintableWithLines (BlockContainer<BODY>) [8,8 784x202]
+      SVGSVGPaintable (SVGSVGBox<svg>) [8,8 202x202]
+        SVGForeignObjectPaintable (SVGForeignObjectBox<foreignObject>) [19,19 80x80]
+          PaintableWithLines (BlockContainer(anonymous)) [19,19 80x0]
+          PaintableWithLines (BlockContainer<DIV>) [19,19 80x0]
+          PaintableWithLines (BlockContainer(anonymous)) [19,19 80x0]
+
